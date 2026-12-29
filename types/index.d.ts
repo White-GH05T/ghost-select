@@ -48,6 +48,8 @@ export interface GhostSelectOptions {
   max?: number | null;
   /** Show this many chips, then "+N more". */
   maxChips?: number | null;
+  /** Multiple: let chips wrap onto more lines so the field grows. Default false: one line, the same height as a single select, with "+N more". */
+  multiline?: boolean;
   /** Remove chosen options from the list (multiple). */
   hideSelected?: boolean;
   closeOnSelect?: boolean | null;

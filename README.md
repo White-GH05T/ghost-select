@@ -11,7 +11,7 @@ A searchable select that works anywhere. It handles local options, any API, or o
   - **Local:** your `<select>` options (with optgroups) or an array.
   - **API:** a `url` (Laravel's paginator works as is) or your own `load()` function, with debounce, cancelled stale requests, caching and infinite scroll.
   - **Dynamic:** add, remove or replace options at any time, or let users create their own.
-- **Single and multiple selection,** with chips, a clear button, a limit, "+3 more", and hiding chosen options from the list.
+- **Single and multiple selection,** with chips, a clear button, a limit, and hiding chosen options from the list. A multiple select keeps the same height as a single one: chips that don't fit fold into "+3 more", and hovering that shows the rest in a tooltip (or set `multiline: true` to let the field grow).
 - **Search** that ignores case, accents and Arabic diacritics, highlights matches, and can look in any of your fields.
 - **Your own elements:** templates for options, chips, group headings, and the empty, loading and "Add" states.
 - **Modals just work:** the list opens in the browser's top layer, above Bootstrap modals, `<dialog>` and backdrops, and isn't clipped by `overflow: hidden` or transforms. It stays inside the modal in the page structure, so focus traps keep working, and Escape closes only the list.
@@ -50,7 +50,7 @@ city.on('change', value => console.log(value));
 </select>
 ```
 
-Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected` and `data-max-height`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
+Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-multiline`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected` and `data-max-height`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
 
 ### Laravel
 
@@ -95,7 +95,8 @@ new GhostSelect('#el', {
   searchable: true,
   clearable: null,          // default: true unless the single select is required
   max: null,                // most selections (multiple)
-  maxChips: null,           // show this many chips, then "+N more"
+  maxChips: null,           // show at most this many chips, then "+N more"
+  multiline: false,         // let chips wrap and the field grow (default: one line, same height as single)
   hideSelected: false,
   closeOnSelect: null,      // default: true for single, false for multiple
   create: false,            // true, or (text) => option | Promise<option>

@@ -17,6 +17,7 @@ export const DEFAULTS = {
   disabled: null,
   max: null,                  // most selections allowed (multiple)
   maxChips: null,             // show this many chips, then "+N more"
+  multiline: false,           // multiple: let chips wrap and the field grow (default: one line, same height as single)
   hideSelected: false,        // remove chosen options from the list (multiple)
   closeOnSelect: null,        // default: true for single, false for multiple
   create: false,              // let users add options: true, or (text) => option | Promise<option>
@@ -119,7 +120,7 @@ export class GhostSelect {
   build(el) {
     const o = this.options, d = document, L = this.labels;
     const wrap = d.createElement('div');
-    wrap.className = `gs${o.multiple ? ' gs-multiple' : ' gs-single'}`;
+    wrap.className = `gs${o.multiple ? ' gs-multiple' : ' gs-single'}${o.multiple && o.multiline ? ' gs-multiline' : ''}`;
     wrap.dataset.gsTheme = o.theme;
     wrap.dataset.gsSize = o.size;
     if (o.dir) wrap.dir = o.dir; else if (o.lang === 'ar') wrap.dir = 'rtl';
@@ -227,6 +228,7 @@ export class GhostSelect {
       this.focusTarget().focus();
     });
     clear.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); this.clear(); this.focusEl.focus(); });
+    this.control.addEventListener('pointerdown', () => this.hideTip());
     this.values.addEventListener('mousedown', e => {
       const btn = e.target.closest('.gs-chip-remove');
       if (!btn) return;
@@ -278,10 +280,13 @@ export class GhostSelect {
       if (!this.wrap.contains(t)) this.close();
     };
     document.addEventListener('pointerdown', this._onDoc, true);
-    this._onMove = () => { if (this.isOpen) this.position(); };
-    window.addEventListener('resize', this._onMove);
+    this._onMove = () => { this.hideTip(); if (this.isOpen) this.position(); };
+    this._onResize = () => { this.fitChips(); this._onMove(); };
+    window.addEventListener('resize', this._onResize);
     window.addEventListener('scroll', this._onMove, true);
-    if (typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(this._onMove); this._ro.observe(this.control); }
+    if (typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(this._onResize); this._ro.observe(this.control); }
+    // chip widths change once web fonts load
+    document.fonts?.ready?.then(() => { if (this.values) this.fitChips(); });
 
     if (this.native) {
       // label clicks and form validation focus the hidden select: send them to the control
@@ -515,6 +520,7 @@ export class GhostSelect {
 
   renderValue() {
     const o = this.options, v = this.values;
+    this.hideTip();
     const chosen = this.getSelected();
     // keep the input in place: taking a focused input out of the page would drop keyboard focus
     for (const n of [...v.childNodes]) if (n !== this.input) n.remove();
@@ -541,8 +547,7 @@ export class GhostSelect {
         add(chip);
       }
       if (o.maxChips && chosen.length > o.maxChips) {
-        const more = document.createElement('span');
-        more.className = 'gs-more';
+        const more = this.makeMore();
         more.textContent = this.t('more', chosen.length - o.maxChips);
         add(more);
       }
@@ -556,6 +561,7 @@ export class GhostSelect {
         ph.textContent = this.placeholder();
         v.appendChild(ph);
       }
+      if (!this.input) this.fitChips();
       this.focusEl.setAttribute('aria-description', chosen.length ? this.t('selected', chosen.length) : '');
     } else {
       const item = chosen[0];
@@ -574,6 +580,114 @@ export class GhostSelect {
     if (!this.input) return;
     const len = Math.max(this.input.value.length, this.selected.length ? 1 : this.input.placeholder.length);
     this.input.style.width = `${len + 1.5}ch`;
+    this.fitChips();
+  }
+
+  /** The "+N more" label. Hovering it with a mouse or pen shows the folded selections. */
+  makeMore() {
+    const more = document.createElement('span');
+    more.className = 'gs-more';
+    more.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') this.showTip(more); });
+    more.addEventListener('pointerleave', () => this.hideTip());
+    return more;
+  }
+
+  /** Selected options that are not shown as chips (folded into "+N more"). */
+  hiddenSelected() {
+    const shown = [...this.values.children].filter(n => n.classList.contains('gs-chip') && !n.hidden).length;
+    return this.getSelected().slice(shown);
+  }
+
+  showTip(more) {
+    clearTimeout(this._tipTimer);
+    this._tipTimer = setTimeout(() => {
+      const items = this.hiddenSelected();
+      if (!items.length || !more.isConnected || more.hidden) return;
+      let tip = this.tip;
+      if (!tip) {
+        tip = this.tip = document.createElement('div');
+        tip.className = 'gs-tip';
+        tip.id = `${this.id}-tip`;
+        tip.setAttribute('role', 'tooltip');
+        if (supportsPopover) tip.setAttribute('popover', 'manual'); else tip.hidden = true;
+        this.dropdown.after(tip);
+      }
+      const LIMIT = 12;
+      const list = document.createElement('ul');
+      list.className = 'gs-tip-list';
+      for (const item of items.slice(0, LIMIT)) {
+        const li = document.createElement('li');
+        li.className = 'gs-tip-item';
+        li.appendChild(this.renderHook('item', i => escapeHtml(i.label), item));
+        list.appendChild(li);
+      }
+      tip.replaceChildren(list);
+      if (items.length > LIMIT) {
+        const rest = document.createElement('div');
+        rest.className = 'gs-tip-more';
+        rest.textContent = this.t('more', items.length - LIMIT);
+        tip.appendChild(rest);
+      }
+      if (supportsPopover) { try { tip.showPopover(); } catch { /* already open */ } } else tip.hidden = false;
+      this.placeTip(more);
+      more.setAttribute('aria-describedby', tip.id);
+    }, 120);
+  }
+
+  /** Centre the tooltip above "+N more", or below it when there's no room above. */
+  placeTip(more) {
+    const tip = this.tip, r = more.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const below = r.top - h - 8 < 8 && r.bottom + h + 8 <= vh;
+    let left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+    let top = below ? r.bottom + 8 : r.top - h - 8;
+    tip.classList.toggle('gs-tip-below', below);
+    tip.style.setProperty('--gs-tip-arrow', `${Math.round(r.left + r.width / 2 - left)}px`);
+    if (!supportsPopover) { const wr = this.wrap.getBoundingClientRect(); left -= wr.left; top -= wr.top; }
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+
+  hideTip() {
+    clearTimeout(this._tipTimer);
+    if (!this.tip) return;
+    if (supportsPopover) { try { this.tip.hidePopover(); } catch { /* not open */ } } else this.tip.hidden = true;
+  }
+
+  /**
+   * One-line multiple select: show the chips that fit beside the search input and fold the rest
+   * into "+N more", so the field keeps the same height as a single select.
+   */
+  fitChips() {
+    const o = this.options, v = this.values;
+    if (!o.multiple || o.multiline || !v) return;
+    const chips = [...v.children].filter(n => n.classList.contains('gs-chip'));
+    const beyond = this.selected.length - chips.length;   // already left out by maxChips
+    let more = [...v.children].find(n => n.classList.contains('gs-more'));
+    if (!more) {
+      more = this.makeMore();
+      v.insertBefore(more, this.input && this.input.parentNode === v ? this.input : null);
+    }
+    const setMore = n => { more.hidden = !n; more.textContent = n ? this.t('more', n) : ''; return n ? more.offsetWidth + gap : 0; };
+    for (const c of chips) { c.hidden = false; c.classList.remove('gs-chip-fit'); }
+    const room = v.clientWidth;
+    const gap = parseFloat(getComputedStyle(v).columnGap) || 0;
+    if (!room) { setMore(beyond); return; }               // not visible yet: the resize observer fits it later
+    let fixed = 0;
+    if (this.input && this.input.parentNode === v) {
+      this.input.style.flexGrow = '0';
+      fixed = this.input.offsetWidth + gap;
+      this.input.style.flexGrow = '';
+    }
+    const widths = chips.map(c => c.offsetWidth + gap);
+    const need = n => widths.slice(0, n).reduce((a, w) => a + w, fixed);
+    let shown = chips.length;
+    let moreWidth = setMore(beyond);
+    while (shown > 1 && need(shown) + moreWidth > room) { shown--; moreWidth = setMore(beyond + chips.length - shown); }
+    chips.forEach((c, i) => { c.hidden = i >= shown; });
+    // one chip that is still too wide shrinks and cuts its label short
+    if (chips.length && need(shown) + moreWidth > room) chips[0].classList.add('gs-chip-fit');
   }
 
   /** Options that match the current query, in display order. */
@@ -901,8 +1015,9 @@ export class GhostSelect {
 
   destroy() {
     this.close();
+    this.hideTip();
     document.removeEventListener('pointerdown', this._onDoc, true);
-    window.removeEventListener('resize', this._onMove);
+    window.removeEventListener('resize', this._onResize);
     window.removeEventListener('scroll', this._onMove, true);
     this._ro?.disconnect();
     clearTimeout(this.remote.timer);

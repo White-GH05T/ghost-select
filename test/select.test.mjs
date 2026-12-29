@@ -108,6 +108,151 @@ test('multiple: chips, toggle, Backspace, max, hideSelected and maxChips', async
   await p.close();
 });
 
+test('multiple keeps the height of a single select: extra chips fold into "+N more"', async () => {
+  const p = await open();
+  const r = await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const names = Array.from({ length: 12 }, (_, i) => `Option number ${i + 1}`);
+    const make = (opts, width = '320px') => {
+      const s = new GS(Object.assign(document.createElement('select'), { multiple: !!opts.multiple }), { options: names, ...opts });
+      s.wrap.style.width = width;
+      box.append(s.wrap);
+      return s;
+    };
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const h = s => s.control.getBoundingClientRect().height;
+    const visible = s => [...s.values.querySelectorAll('.gs-chip')].filter(c => !c.hidden).length;
+    const more = s => { const m = s.values.querySelector('.gs-more'); return m && !m.hidden ? m.textContent : ''; };
+    const out = {};
+    for (const size of ['sm', 'md', 'lg']) {
+      const single = make({ size });
+      single.setValue('Option number 3');
+      const multi = make({ size, multiple: true });
+      const empty = h(multi);
+      multi.setValue(names);
+      await frame();
+      out[size] = { single: h(single), empty, full: h(multi), shown: visible(multi), more: more(multi) };
+    }
+    // typing keeps one line and makes room for the text
+    const typed = make({ multiple: true, options: ['PHP', 'Laravel', 'Vue', 'React', 'Alpine'] }, '360px');
+    typed.setValue(['PHP', 'Laravel', 'Vue', 'React', 'Alpine']);
+    await frame();
+    const before = visible(typed);
+    typed.input.focus();
+    typed.input.value = 'a long search query';
+    typed.input.dispatchEvent(new Event('input', { bubbles: true }));
+    await frame();
+    const ir = typed.input.getBoundingClientRect(), cr = typed.control.getBoundingClientRect();
+    out.typing = { before, after: visible(typed), height: h(typed), inputInside: ir.right <= cr.right + 0.5 && ir.left >= cr.left - 0.5 };
+    // a wider field shows more chips (resize observer)
+    const grow = make({ multiple: true }, '300px');
+    grow.setValue(names);
+    await frame();
+    const narrow = visible(grow);
+    grow.wrap.style.width = '700px';
+    await frame(); await frame();
+    out.resize = { narrow, wide: visible(grow) };
+    // one very long chip shrinks instead of overflowing
+    const long = make({ multiple: true, options: ['A really long option label that cannot possibly fit in this field'] }, '200px');
+    long.setValue(['A really long option label that cannot possibly fit in this field']);
+    await frame();
+    out.long = { fit: long.values.querySelector('.gs-chip').classList.contains('gs-chip-fit'), height: h(long),
+      inside: long.values.querySelector('.gs-chip').getBoundingClientRect().right <= long.values.getBoundingClientRect().right + 0.5 };
+    // in a grid or flex parent the chips must not widen the field (min-content), or the page overflows
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;width:300px';
+    const flex = document.createElement('div');
+    flex.style.cssText = 'display:flex;flex-direction:column;width:300px';
+    box.append(grid, flex);
+    out.parents = [];
+    for (const parent of [grid, flex]) {
+      const s = make({ multiple: true }, '');
+      s.wrap.style.width = '';
+      parent.append(s.wrap);
+      s.setValue(names);
+      await frame();
+      const a = s.wrap.getBoundingClientRect().width;
+      await frame(); await frame();
+      out.parents.push({ width: a, again: s.wrap.getBoundingClientRect().width, height: h(s), folded: !!more(s) });
+    }
+    // multiline: the old behaviour, the field grows
+    const tall = make({ multiple: true, multiline: true });
+    tall.setValue(names);
+    await frame();
+    out.multiline = { height: h(tall), shown: visible(tall), more: more(tall) };
+    return out;
+  });
+  for (const [size, px] of [['sm', 32], ['md', 40], ['lg', 48]]) {
+    const s = r[size];
+    assert.equal(s.single, px, `${size}: single height`);
+    assert.equal(s.empty, px, `${size}: empty multiple height`);
+    assert.equal(s.full, px, `${size}: multiple with 12 chips keeps the single height`);
+    assert.ok(s.shown >= 1 && s.shown < 12, `${size}: some chips folded (${s.shown})`);
+    assert.equal(s.more, `+${12 - s.shown} more`);
+  }
+  assert.equal(r.typing.height, 40);
+  assert.ok(r.typing.after < r.typing.before, `typing hides chips to make room (${r.typing.before} → ${r.typing.after})`);
+  assert.ok(r.typing.inputInside, 'search input stays inside the field');
+  assert.ok(r.resize.wide > r.resize.narrow, `wider field shows more chips (${r.resize.narrow} → ${r.resize.wide})`);
+  assert.deepEqual(r.long, { fit: true, height: 40, inside: true });
+  assert.deepEqual(r.parents, [{ width: 300, again: 300, height: 40, folded: true }, { width: 300, again: 300, height: 40, folded: true }], 'grid and flex parents');
+  assert.ok(r.multiline.height > 80 && r.multiline.shown === 12 && r.multiline.more === '', 'multiline grows');
+  await p.close();
+});
+
+test('hovering "+N more" shows a tooltip with the folded selections', async () => {
+  const p = await open();
+  await p.evaluate(() => {
+    const names = ['Laravel', 'Vue', 'Alpine.js', 'Livewire', 'Tailwind CSS', '<b>bold</b>'];
+    const s = window.tipped = new GS(Object.assign(document.createElement('select'), { multiple: true }), { options: names });
+    s.wrap.style.cssText = 'width:240px;margin-top:120px';
+    document.getElementById('spare').append(s.wrap);
+    s.setValue(names);
+  });
+  await p.waitForTimeout(50);
+  const more = await p.evaluateHandle(() => tipped.values.querySelector('.gs-more'));
+  await more.hover();
+  await p.waitForTimeout(250);
+  const r = await p.evaluate(() => {
+    const tip = tipped.tip, m = tipped.values.querySelector('.gs-more');
+    const shown = [...tipped.values.querySelectorAll('.gs-chip')].filter(c => !c.hidden).map(c => c.textContent);
+    const t = tip.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    return {
+      open: tip.matches(':popover-open'), role: tip.getAttribute('role'), described: m.getAttribute('aria-describedby') === tip.id,
+      more: m.textContent, shown: shown.length, items: [...tip.querySelectorAll('.gs-tip-item')].map(li => li.textContent), noHtml: !tip.querySelector('b'),
+      above: t.bottom <= mr.top, centred: Math.abs((t.left + t.right) / 2 - (mr.left + mr.right) / 2) < 2,
+    };
+  });
+  assert.equal(r.open, true, 'tooltip opens in the top layer');
+  assert.equal(r.role, 'tooltip');
+  assert.equal(r.described, true);
+  const names = ['Laravel', 'Vue', 'Alpine.js', 'Livewire', 'Tailwind CSS', '<b>bold</b>'];
+  assert.equal(r.more, `+${6 - r.shown} more`);
+  assert.deepEqual(r.items, names.slice(r.shown), 'lists exactly the folded selections, in order');
+  assert.equal(r.noHtml, true, 'labels are escaped');
+  assert.equal(r.above, true);
+  assert.equal(r.centred, true);
+  await p.mouse.move(5, 5);
+  await p.waitForTimeout(50);
+  assert.equal(await p.evaluate(() => tipped.tip.matches(':popover-open')), false, 'hides when the mouse leaves');
+  // custom item templates are used in the tooltip too, and the list is capped
+  const capped = await p.evaluate(async () => {
+    const names = Array.from({ length: 30 }, (_, i) => `Person ${i + 1}`);
+    const s = new GS(Object.assign(document.createElement('select'), { multiple: true }),
+      { options: names, render: { item: (o, { escape }) => `<i class="ico"></i>${escape(o.label)}` } });
+    s.wrap.style.width = '240px';
+    document.getElementById('spare').append(s.wrap);
+    s.setValue(names);
+    for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
+    s.showTip(s.values.querySelector('.gs-more'));
+    await new Promise(r => setTimeout(r, 200));
+    return { items: s.tip.querySelectorAll('.gs-tip-item').length, icons: s.tip.querySelectorAll('.gs-tip-item .ico').length, rest: s.tip.querySelector('.gs-tip-more')?.textContent,
+      hidden: s.hiddenSelected().length };
+  });
+  assert.deepEqual(capped, { items: 12, icons: 12, rest: `+${capped.hidden - 12} more`, hidden: capped.hidden });
+  await p.close();
+});
+
 test('create tags by typing, with a comma or Enter, and with a create function', async () => {
   const p = await open();
   await p.evaluate(() => {

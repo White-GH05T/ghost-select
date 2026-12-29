@@ -12,7 +12,7 @@ const bool = v => v != null && v !== 'false';
 /**
  * Turns every element with data-ghost-select into a select. Options come from the attribute's JSON value
  * and data-* attributes: data-placeholder, data-theme, data-size, data-lang, data-dir, data-search="false",
- * data-clearable, data-max, data-max-chips, data-create, data-url, data-min-query-length, data-preload,
+ * data-clearable, data-max, data-max-chips, data-multiline, data-create, data-url, data-min-query-length, data-preload,
  * data-hide-selected, data-max-height.
  */
 export function autoInit(selector = '[data-ghost-select]', base = {}) {
@@ -28,6 +28,7 @@ export function autoInit(selector = '[data-ghost-select]', base = {}) {
     if (d.clearable != null) o.clearable = bool(d.clearable);
     if (d.max) o.max = +d.max;
     if (d.maxChips) o.maxChips = +d.maxChips;
+    if (d.multiline != null) o.multiline = bool(d.multiline);
     if (d.create != null) o.create = bool(d.create);
     if (d.url) o.url = d.url;
     if (d.minQueryLength) o.minQueryLength = +d.minQueryLength;
