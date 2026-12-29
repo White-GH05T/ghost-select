@@ -1,0 +1,188 @@
+/* ghostSelect styles. Every colour and size is a CSS variable. All selectors start with .gs, so nothing
+   outside the component is touched; component rules use two classes so framework resets can't win. */
+.gs {
+  --gs-bg: #ffffff;
+  --gs-fg: #1f2328;
+  --gs-muted: #656d76;
+  --gs-border: #d0d5dd;
+  --gs-border-strong: #98a2b3;
+  --gs-hover: #eef1f6;
+  --gs-accent: #3d55d8;
+  --gs-accent-fg: #ffffff;
+  --gs-focus: #3d55d8;
+  --gs-chip-bg: #e7ebff;
+  --gs-chip-fg: #26389e;
+  --gs-mark: #fff1a8;
+  --gs-dropdown-bg: #ffffff;
+  --gs-disabled-bg: #f3f4f6;
+  --gs-danger: #c0392b;
+  --gs-shadow: 0 12px 32px rgba(16, 24, 40, .14), 0 2px 6px rgba(16, 24, 40, .08);
+  --gs-radius: 8px;
+  --gs-height: 40px;
+  --gs-font-size: 14px;
+  --gs-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  position: relative;
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: var(--gs-font);
+  font-size: var(--gs-font-size);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--gs-fg);
+  text-align: start;
+}
+.gs *, .gs *::before, .gs *::after { box-sizing: border-box; }
+.gs[data-gs-size="sm"] { --gs-height: 32px; --gs-font-size: 13px; --gs-radius: 6px; }
+.gs[data-gs-size="lg"] { --gs-height: 48px; --gs-font-size: 16px; --gs-radius: 10px; }
+
+/* framework resets (Tailwind preflight, Bootstrap reboot, forms plugins) reach in here: undo what matters */
+.gs :where(button, input, div, span) { margin: 0; letter-spacing: normal; text-transform: none; text-shadow: none; float: none; }
+.gs :where(button, input) { font: inherit; color: inherit; box-shadow: none; min-height: 0; min-width: 0; background-image: none; }
+.gs :where(svg) { display: block; flex: none; max-width: none; }
+
+/* ---------- themes ---------- */
+.gs[data-gs-theme="dark"], .gs[data-gs-theme="midnight"] { color-scheme: dark; }
+.gs[data-gs-theme="dark"] {
+  --gs-bg: #17191f; --gs-fg: #e7e9ee; --gs-muted: #9aa3b2; --gs-border: #333946; --gs-border-strong: #5b6474; --gs-hover: #262b36;
+  --gs-accent: #8ea2ff; --gs-accent-fg: #0d1430; --gs-focus: #8ea2ff; --gs-chip-bg: #2a3563; --gs-chip-fg: #d6ddff; --gs-mark: #5c4b12;
+  --gs-dropdown-bg: #1d2028; --gs-disabled-bg: #20232b; --gs-danger: #ff8a7e; --gs-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+}
+@media (prefers-color-scheme: dark) {
+  .gs[data-gs-theme="auto"] {
+    color-scheme: dark;
+    --gs-bg: #17191f; --gs-fg: #e7e9ee; --gs-muted: #9aa3b2; --gs-border: #333946; --gs-border-strong: #5b6474; --gs-hover: #262b36;
+    --gs-accent: #8ea2ff; --gs-accent-fg: #0d1430; --gs-focus: #8ea2ff; --gs-chip-bg: #2a3563; --gs-chip-fg: #d6ddff; --gs-mark: #5c4b12;
+    --gs-dropdown-bg: #1d2028; --gs-disabled-bg: #20232b; --gs-danger: #ff8a7e; --gs-shadow: 0 14px 36px rgba(0, 0, 0, .55);
+  }
+}
+.gs[data-gs-theme="paper"] {
+  --gs-bg: #fbf8f1; --gs-fg: #2b2620; --gs-muted: #7a6f62; --gs-border: #e0d8c7; --gs-border-strong: #b8aa90; --gs-hover: #f1eadb;
+  --gs-accent: #8a5a1c; --gs-focus: #8a5a1c; --gs-chip-bg: #efe3cb; --gs-chip-fg: #5a3e14; --gs-mark: #f6dfa8; --gs-dropdown-bg: #fffdf8;
+  --gs-font: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+.gs[data-gs-theme="ocean"] {
+  --gs-bg: #f7fbfc; --gs-fg: #10303a; --gs-muted: #557480; --gs-border: #c3dde3; --gs-border-strong: #7fb3bd; --gs-hover: #e1f1f4;
+  --gs-accent: #0e7c86; --gs-focus: #0e7c86; --gs-chip-bg: #cdeef1; --gs-chip-fg: #0b5560; --gs-mark: #c9f0d9; --gs-dropdown-bg: #ffffff;
+}
+.gs[data-gs-theme="contrast"] {
+  --gs-bg: #ffffff; --gs-fg: #000000; --gs-muted: #2b2b2b; --gs-border: #000000; --gs-border-strong: #000000; --gs-hover: #ffe14d;
+  --gs-accent: #0000c8; --gs-focus: #0000c8; --gs-chip-bg: #000000; --gs-chip-fg: #ffffff; --gs-mark: #ffe14d; --gs-dropdown-bg: #ffffff;
+  --gs-shadow: 0 0 0 2px #000;
+}
+.gs[data-gs-theme="contrast"] .gs-control { border-width: 2px; }
+.gs[data-gs-theme="minimal"] { --gs-bg: transparent; --gs-border: transparent; --gs-hover: #f1f3f5; --gs-chip-bg: #eef0f3; --gs-chip-fg: inherit; }
+.gs[data-gs-theme="minimal"] .gs-control { border-radius: 0; border-bottom-color: var(--gs-border-strong); padding-inline-start: 0; }
+.gs[data-gs-theme="minimal"].gs-focused .gs-control, .gs[data-gs-theme="minimal"].gs-open .gs-control { box-shadow: 0 1px 0 var(--gs-focus); }
+.gs[data-gs-theme="midnight"] {
+  --gs-bg: #0d1424; --gs-fg: #dfe6f5; --gs-muted: #8b98b5; --gs-border: #22304f; --gs-border-strong: #3d5080; --gs-hover: #1b2742;
+  --gs-accent: #5fb3ff; --gs-accent-fg: #06101f; --gs-focus: #5fb3ff; --gs-chip-bg: #1d3358; --gs-chip-fg: #cfe0ff; --gs-mark: #3d3a12;
+  --gs-dropdown-bg: #131d33; --gs-disabled-bg: #121a2c; --gs-shadow: 0 14px 36px rgba(0, 0, 0, .6);
+}
+
+/* ---------- control ---------- */
+.gs .gs-control {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  min-height: var(--gs-height); padding: 3px 8px; padding-inline-start: 12px;
+  background: var(--gs-bg); color: var(--gs-fg); border: 1px solid var(--gs-border); border-radius: var(--gs-radius);
+  cursor: pointer; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.gs.gs-multiple .gs-control { padding-inline-start: 6px; }
+.gs.gs-focused .gs-control, .gs.gs-open .gs-control, .gs .gs-control:focus-visible {
+  border-color: var(--gs-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gs-focus) 20%, transparent);
+}
+.gs.gs-invalid .gs-control { border-color: var(--gs-danger); }
+.gs.gs-invalid.gs-focused .gs-control { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gs-danger) 20%, transparent); }
+.gs.gs-disabled .gs-control { cursor: not-allowed; background: var(--gs-disabled-bg); opacity: .65; }
+.gs .gs-values { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.gs.gs-single .gs-values { flex-wrap: nowrap; overflow: hidden; }
+.gs .gs-value, .gs .gs-placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gs .gs-value { display: flex; align-items: center; gap: 8px; }
+.gs .gs-placeholder { color: var(--gs-muted); }
+.gs.gs-multiple .gs-placeholder { padding-inline-start: 6px; }
+.gs .gs-chip {
+  display: inline-flex; align-items: center; gap: 2px; max-width: 100%; min-height: calc(var(--gs-height) - 12px);
+  padding: 1px 3px; padding-inline-start: 8px; background: var(--gs-chip-bg); color: var(--gs-chip-fg);
+  border-radius: calc(var(--gs-radius) - 3px); font-size: .93em; line-height: 1.4;
+}
+.gs .gs-chip-label { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs .gs-chip-remove {
+  display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; opacity: .7; cursor: pointer;
+}
+.gs .gs-chip-remove:hover { opacity: 1; background: color-mix(in srgb, currentColor 16%, transparent); }
+.gs .gs-more { padding: 0 6px; font-size: .88em; color: var(--gs-muted); white-space: nowrap; }
+.gs .gs-input {
+  flex: 1 0 auto; min-width: 4ch; max-width: 100%; height: calc(var(--gs-height) - 12px); padding: 0 6px;
+  border: 0; outline: 0; background: transparent; color: inherit; font: inherit; appearance: none; border-radius: 0;
+}
+.gs .gs-input::placeholder { color: var(--gs-muted); opacity: 1; }
+.gs .gs-clear, .gs .gs-arrow { flex: none; display: grid; place-items: center; color: var(--gs-muted); }
+.gs .gs-clear { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.gs .gs-clear[hidden] { display: none; }
+.gs .gs-clear:hover { color: var(--gs-fg); background: var(--gs-hover); }
+.gs .gs-arrow { width: 20px; transition: transform .15s; }
+.gs.gs-open .gs-arrow { transform: rotate(180deg); }
+
+/* the real <select>: out of sight, but the browser can still focus it to show "please select" messages */
+.gs select.gs-native {
+  position: absolute !important; left: 50%; bottom: 0; width: 1px !important; height: 1px !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0 !important; pointer-events: none; clip-path: inset(50%);
+}
+
+/* ---------- dropdown (opens in the top layer: above modals, not clipped by overflow or transforms) ---------- */
+.gs .gs-dropdown {
+  position: fixed; inset: auto; z-index: 2147483000; margin: 0; padding: 0;
+  max-width: calc(100vw - 16px); overflow: hidden;
+  background: var(--gs-dropdown-bg); color: var(--gs-fg); border: 1px solid var(--gs-border); border-radius: var(--gs-radius);
+  box-shadow: var(--gs-shadow); font: inherit; text-align: start;
+}
+.gs .gs-dropdown:not([popover]) { position: absolute; }
+.gs .gs-dropdown[popover]:not(:popover-open) { display: none; }
+.gs .gs-dropdown[hidden] { display: none; }
+.gs .gs-search-wrap { padding: 8px; border-bottom: 1px solid var(--gs-border); }
+.gs .gs-search {
+  display: block; width: 100%; height: calc(var(--gs-height) - 4px); padding: 0 10px;
+  border: 1px solid var(--gs-border); border-radius: calc(var(--gs-radius) - 2px); background: var(--gs-bg); color: inherit;
+  font: inherit; outline: none; appearance: none;
+}
+.gs .gs-search:focus { border-color: var(--gs-focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gs-focus) 18%, transparent); }
+.gs .gs-search::-webkit-search-cancel-button { cursor: pointer; }
+.gs .gs-list { overflow-y: auto; padding: 4px; overscroll-behavior: contain; outline: none; }
+.gs .gs-option {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: calc(var(--gs-radius) - 3px);
+  cursor: pointer; user-select: none; color: inherit; line-height: 1.35; min-height: calc(var(--gs-height) - 4px);
+}
+.gs .gs-option.gs-active { background: var(--gs-hover); }
+.gs .gs-option-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gs .gs-option[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.gs .gs-option mark { background: var(--gs-mark); color: inherit; padding: 0; border-radius: 2px; }
+.gs.gs-single .gs-option.gs-selected { color: var(--gs-accent); font-weight: 600; }
+.gs.gs-single .gs-option.gs-selected::after {
+  content: ""; width: 16px; height: 16px; margin-inline-start: auto; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.gs.gs-multiple .gs-option:not(.gs-create)::before {
+  content: ""; width: 16px; height: 16px; flex: none; border: 1.5px solid var(--gs-border-strong); border-radius: 4px; background: var(--gs-bg);
+}
+.gs.gs-multiple .gs-option.gs-selected::before {
+  border-color: var(--gs-accent);
+  background: var(--gs-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.gs .gs-create { color: var(--gs-accent); font-weight: 600; }
+.gs .gs-group { padding: 10px 10px 4px; font-size: .8em; font-weight: 700; color: var(--gs-muted); }
+.gs .gs-group:first-child { padding-top: 6px; }
+.gs .gs-message { padding: 10px 12px; color: var(--gs-muted); font-size: .93em; }
+.gs .gs-error { color: var(--gs-danger); }
+.gs .gs-spinner {
+  display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: gs-spin .7s linear infinite;
+}
+@keyframes gs-spin { to { transform: rotate(360deg); } }
+.gs .gs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) { .gs *, .gs *::before { transition: none !important; animation-duration: 1.5s !important; } }

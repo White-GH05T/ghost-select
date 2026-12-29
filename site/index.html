@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ghostSelect</title>
+<meta name="description" content="A searchable select for local, API and dynamic data: single and multiple, tags, custom templates, 8 themes. Works in modals and with any CSS framework. No dependencies.">
+<meta property="og:title" content="ghostSelect: a searchable select that works anywhere">
+<meta name="theme-color" content="#15171C">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%2315171C'/><path d='M9 25V13a7 7 0 0 1 14 0v12l-3.5-2.5L16 25l-3.5-2.5z' fill='%23C9F5E4'/><path d='M12.5 14.5l3.5 3 3.5-3' stroke='%2315171C' stroke-width='2' fill='none' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/dist/ghost-select.css">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/"><span class="ghost" aria-hidden="true"></span>ghostSelect</a>
+    <nav aria-label="Main"><a href="#install">Install</a><a href="#options">Options</a><a href="https://github.com/White-GH05T/ghost-select">GitHub</a></nav>
+  </header>
+  <main>
+    <section class="hero">
+      <h1>A searchable select that works anywhere.</h1>
+      <p class="lede">Local options, any API or options added on the fly. Single or multiple, tags, your own templates. It opens above modals without clipping, and sits next to any CSS framework. 12 KB with its CSS, no dependencies.</p>
+    </section>
+
+    <section class="play" aria-label="Examples">
+      <form class="play-bar" id="bar" aria-label="Look">
+        <fieldset><legend>Theme</legend><div class="chips" id="themes"></div></fieldset>
+        <fieldset><legend>Size</legend><div class="seg">
+          <label><input type="radio" name="size" value="sm"><span>Small</span></label>
+          <label><input type="radio" name="size" value="md" checked><span>Medium</span></label>
+          <label><input type="radio" name="size" value="lg"><span>Large</span></label></div></fieldset>
+      </form>
+      <div class="demos">
+        <div class="demo">
+          <h3>Local options with groups</h3>
+          <p>A normal &lt;select&gt; with optgroups, enhanced. Search ignores accents: try “sao”.</p>
+          <label for="country" class="sr">Country</label>
+          <select id="country" name="country" data-placeholder="Choose a country"></select>
+          <output id="out-country"></output>
+        </div>
+        <div class="demo">
+          <h3>Multiple, with your own tags</h3>
+          <p>Pick several, or type a new one and press Enter or a comma. Backspace removes the last.</p>
+          <select id="skills" multiple><option selected>Laravel</option><option>Vue</option><option>React</option><option>Alpine.js</option><option>Livewire</option><option>Tailwind CSS</option><option>Node.js</option><option>Python</option></select>
+          <output id="out-skills"></output>
+        </div>
+        <div class="demo">
+          <h3>From an API, with infinite scroll</h3>
+          <p>1,000 products, 20 per page, loaded as you type and scroll. The API here is simulated in the page with a 350 ms delay.</p>
+          <select id="products"></select>
+          <output id="out-products"></output>
+        </div>
+        <div class="demo">
+          <h3>Your own option design</h3>
+          <p>Avatars, roles and status from a template. Search also looks in the role: try “design”.</p>
+          <select id="people" multiple></select>
+          <output id="out-people"></output>
+        </div>
+        <div class="demo">
+          <h3>Inside a modal</h3>
+          <p>The list opens above the modal and its backdrop. The modal body has overflow hidden.</p>
+          <button type="button" class="open-modal" id="open-modal">Open modal</button>
+        </div>
+        <div class="demo">
+          <h3>Arabic, right to left</h3>
+          <p>Labels, search and layout in Arabic.</p>
+          <select id="arabic"><option value="">اختر إمارة</option><option>أبوظبي</option><option>دبي</option><option>الشارقة</option><option>عجمان</option><option>أم القيوين</option><option>رأس الخيمة</option><option>الفجيرة</option></select>
+        </div>
+      </div>
+    </section>
+
+    <dialog class="sheet" id="modal" aria-labelledby="modal-title">
+      <div class="sheet-body">
+        <h3 id="modal-title">Assign this task</h3>
+        <select id="assignee" data-placeholder="Choose people" multiple></select>
+        <select id="priority"><option value="">Priority</option><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select>
+      </div>
+      <div class="sheet-actions"><button type="button" class="copy" id="close-modal">Done</button></div>
+    </dialog>
+
+    <section id="install">
+      <h2>Install</h2>
+      <div class="ways">
+        <div><h3>With npm</h3>
+<pre class="code"><span class="c">npm install @white_ghost/ghost-select</span>
+
+import GhostSelect from '@white_ghost/ghost-select';
+
+new GhostSelect('#country', { theme: 'light' });
+new GhostSelect('#tags', { create: true, max: 5 });</pre></div>
+        <div><h3>With a script tag</h3>
+<pre class="code">&lt;script src="https://cdn.jsdelivr.net/npm/
+  @white_ghost/ghost-select@1/dist/ghost-select.min.js"&gt;&lt;/script&gt;
+
+&lt;select data-ghost-select multiple data-create&gt;
+  &lt;option selected&gt;PHP&lt;/option&gt;
+  &lt;option&gt;JavaScript&lt;/option&gt;
+&lt;/select&gt;</pre>
+          <p>No stylesheet needed: it adds its own CSS. Any select with <code>data-ghost-select</code> is enhanced on load.</p></div>
+        <div><h3>In Laravel, with an API</h3>
+<pre class="code">&lt;select name="user_id" required data-ghost-select
+  data-url="/api/users?q={query}&amp;page={page}"&gt;
+  @if($user)&lt;option value="{{ $user-&gt;id }}" selected&gt;
+    {{ $user-&gt;name }}&lt;/option&gt;@endif
+&lt;/select&gt;
+
+Route::get('/api/users', fn (Request $r) =&gt;
+  User::where('name', 'like', "%{$r-&gt;q}%")
+    -&gt;select('id', 'name')-&gt;paginate(20));</pre>
+          <p>Laravel's paginator works as is. The real select stays in the form, so <code>old()</code>, <code>required</code> and <code>wire:model</code> keep working.</p></div>
+      </div>
+    </section>
+
+    <section id="options">
+      <h2>Make it yours</h2>
+      <p class="intro">A few of the options. The README lists all of them.</p>
+      <div class="table-wrap"><table class="opts">
+        <thead><tr><th>Option</th><th>What it does</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><code>options</code></td><td>Local data as objects or strings. Default: the select's own options.</td><td><code>[{ value: 1, label: 'Dubai', group: 'UAE' }]</code></td></tr>
+          <tr><td><code>url</code>, <code>load</code>, <code>map</code></td><td>Search an API with debounce, cancelling, caching and infinite scroll.</td><td><code>{ url: '/api?q={query}&amp;page={page}' }</code></td></tr>
+          <tr><td><code>multiple</code>, <code>max</code>, <code>maxChips</code></td><td>Several values as chips, a limit, and "+3 more".</td><td><code>{ max: 5, maxChips: 3 }</code></td></tr>
+          <tr><td><code>create</code></td><td>Let people add options, typed or through your function.</td><td><code>{ create: text =&gt; api.addTag(text) }</code></td></tr>
+          <tr><td><code>render</code></td><td>Your own HTML for options, chips, groups, empty and loading states.</td><td><code>{ option: o =&gt; `&lt;b&gt;${o.label}&lt;/b&gt;` }</code></td></tr>
+          <tr><td><code>searchFields</code></td><td>Search more than the label, including your data fields.</td><td><code>['label', 'email']</code></td></tr>
+          <tr><td><code>theme</code>, <code>size</code></td><td>8 themes from CSS variables, and three sizes.</td><td><code>{ theme: 'auto', size: 'lg' }</code></td></tr>
+          <tr><td><code>lang</code>, <code>labels</code></td><td>English or Arabic with right to left, and any text replaced.</td><td><code>{ lang: 'ar' }</code></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </main>
+  <footer>
+    <span>Built by <a href="https://www.abdrahman.in">Abdul Rahman M</a>. MIT licensed. Also see <a href="https://my-ghosteditor.vercel.app">ghostEditor</a>.</span>
+    <span><a href="https://github.com/White-GH05T/ghost-select">Source on GitHub</a> · <a href="https://www.npmjs.com/package/@white_ghost/ghost-select">npm</a></span>
+  </footer>
+</div>
+<script type="module" src="/site.js"></script>
+</body>
+</html>

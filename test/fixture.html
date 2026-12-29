@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>ghostSelect test</title>
+<link rel="stylesheet" href="/dist/ghost-select.css"></head>
+<body style="font:14px system-ui;padding:20px">
+<form id="form">
+  <label for="city">City</label>
+  <select id="city" name="city" required>
+    <option value="">Choose a city</option>
+    <optgroup label="UAE"><option value="dxb">Dubai</option><option value="auh">Abu Dhabi</option><option value="shj">Sharjah</option></optgroup>
+    <optgroup label="Brazil"><option value="sao">São Paulo</option><option value="rio" disabled>Rio de Janeiro</option></optgroup>
+  </select>
+  <select id="tags" name="tags[]" multiple><option value="php" selected>PHP</option><option value="js">JavaScript</option><option value="py">Python</option><option value="go">Go</option></select>
+  <button id="submit">Send</button>
+</form>
+<div id="spare"></div>
+<script type="module">
+  import GhostSelect from '/dist/ghost-select.js';
+  window.GS = GhostSelect;
+  window.changes = [];
+  document.getElementById('city').addEventListener('change', e => changes.push(e.target.value));
+  window.city = new GhostSelect('#city');
+  window.tags = new GhostSelect('#tags');
+  window.ready = true;
+</script>
+</body></html>
