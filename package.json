@@ -27,7 +27,7 @@
   "devDependencies": { "esbuild": "0.28.2", "playwright": "1.63.0" },
   "publishConfig": { "access": "public" },
   "keywords": ["select", "dropdown", "select2", "choices", "tom-select", "multiselect", "autocomplete", "combobox", "tags", "searchable", "ajax", "laravel", "livewire", "modal", "rtl", "arabic"],
-  "homepage": "https://github.com/White-GH05T/ghost-select",
+  "homepage": "https://ghost-select.vercel.app",
   "repository": { "type": "git", "url": "git+https://github.com/White-GH05T/ghost-select.git" },
   "bugs": { "url": "https://github.com/White-GH05T/ghost-select/issues" },
   "author": "Abdul Rahman M (https://www.abdrahman.in)",

@@ -20,7 +20,7 @@ A searchable select that works anywhere. It handles local options, any API, or o
 - **8 themes and 3 sizes,** English and Arabic with right-to-left support, full keyboard support, and ARIA combobox roles.
 - **TypeScript types included.**
 
-**Live playground:** [White-GH05T/ghost-select](https://github.com/White-GH05T/ghost-select)
+**Live playground:** [ghost-select.vercel.app](https://ghost-select.vercel.app)
 
 ## Install
 

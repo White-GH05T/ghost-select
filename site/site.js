@@ -47,7 +47,7 @@ const THEMES = [['light', '#fff'], ['dark', '#17191f'], ['auto', 'linear-gradien
 /* ---------- playground ---------- */
 
 const SOURCES = {
-  countries: { label: 'Country', id: 'country', name: 'country', plural: 'countries', template: false, note: '35 countries in 5 groups, from a local array. Search ignores accents: try “sao”.' },
+  countries: { label: 'Country', id: 'country', name: 'country', plural: 'countries', template: false, note: '31 countries in 5 groups, from a local array. Search ignores accents: try “sao”.' },
   skills: { label: 'Skills', id: 'skills', name: 'skill', plural: 'skills', template: false, note: 'A plain list of strings.' },
   team: { label: 'Assign to', id: 'assignee', name: 'user_id', plural: 'user_ids', template: true, note: 'Objects with extra data. Search also looks in the role: try “design”.' },
   api: { label: 'Product', id: 'product', name: 'product_id', plural: 'product_ids', template: true, note: '1,000 products, 20 per page, from a simulated API with a 350 ms delay. Scroll the list to load more.' },
