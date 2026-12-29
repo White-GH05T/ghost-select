@@ -253,6 +253,36 @@ test('hovering "+N more" shows a tooltip with the folded selections', async () =
   await p.close();
 });
 
+test('clearing: the × button, clear() and the Delete key', async () => {
+  const p = await open();
+  const r = await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const make = o => { const s = new GS(Object.assign(document.createElement('select'), { multiple: !!o.multiple }), { options: ['a', 'b', 'c'], ...o }); box.append(s.wrap); return s; };
+    const out = {};
+    const m = make({ multiple: true });
+    m.setValue(['a', 'b']);
+    const changes = [];
+    m.on('change', v => changes.push(v));
+    const x = m.wrap.querySelector('.gs-clear');
+    out.buttonShown = !x.hidden;
+    x.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    out.afterButton = m.getValue();
+    out.buttonHidden = x.hidden;
+    m.setValue(['c']);
+    out.method = m.clear().getValue();
+    out.changes = changes;
+    const single = make({ searchable: false });
+    single.setValue('b');
+    single.focusEl.focus();
+    single.focusEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
+    out.deleteKey = single.getValue();
+    return out;
+  });
+  assert.deepEqual(r, { buttonShown: true, afterButton: [], buttonHidden: true, method: [], changes: [[], ['c'], []], deleteKey: '' });
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
 test('create tags by typing, with a comma or Enter, and with a create function', async () => {
   const p = await open();
   await p.evaluate(() => {

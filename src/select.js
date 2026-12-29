@@ -214,12 +214,13 @@ export class GhostSelect {
       wrap.appendChild(el);
       el.hidden = true;
     }
-    Object.assign(this, { wrap, control, values, input, clear, arrow, dropdown, list, search, live, focusEl });
+    // the clear button is clearBtn: this.clear is the clear() method
+    Object.assign(this, { wrap, control, values, input, clearBtn: clear, arrow, dropdown, list, search, live, focusEl });
     this.bind();
   }
 
   bind() {
-    const { control, input, search, clear, list } = this;
+    const { control, input, search, clearBtn: clear, list } = this;
     control.addEventListener('mousedown', e => {
       if (this.isDisabled || e.target.closest('.gs-chip-remove,.gs-clear')) return;
       if (e.target === input) { if (!this.isOpen) this.open(); return; }
@@ -570,7 +571,7 @@ export class GhostSelect {
       else { span.className = 'gs-placeholder'; span.textContent = this.placeholder(); }
       v.appendChild(span);
     }
-    this.clear.hidden = !(o.clearable && chosen.length && !this.isDisabled);
+    this.clearBtn.hidden = !(o.clearable && chosen.length && !this.isDisabled);
     this.wrap.classList.toggle('gs-has-value', chosen.length > 0);
   }
 

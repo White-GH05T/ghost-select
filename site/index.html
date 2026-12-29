@@ -15,7 +15,7 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><span class="ghost" aria-hidden="true"></span>ghostSelect</a>
-    <nav aria-label="Main"><a href="#install">Install</a><a href="#options">Options</a><a href="https://github.com/White-GH05T/ghost-select">GitHub</a></nav>
+    <nav aria-label="Main"><a href="#playground">Playground</a><a href="#install" class="nav-extra">Install</a><a href="#options" class="nav-extra">Options</a><a href="https://github.com/White-GH05T/ghost-select">GitHub</a></nav>
   </header>
   <main>
     <section class="hero">
@@ -23,14 +23,91 @@
       <p class="lede">Local options, any API or options added on the fly. Single or multiple, tags, your own templates. It opens above modals without clipping, and sits next to any CSS framework. 12 KB with its CSS, no dependencies.</p>
     </section>
 
-    <section class="play" aria-label="Examples">
-      <form class="play-bar" id="bar" aria-label="Look">
-        <fieldset><legend>Theme</legend><div class="chips" id="themes"></div></fieldset>
-        <fieldset><legend>Size</legend><div class="seg">
-          <label><input type="radio" name="size" value="sm"><span>Small</span></label>
-          <label><input type="radio" name="size" value="md" checked><span>Medium</span></label>
-          <label><input type="radio" name="size" value="lg"><span>Large</span></label></div></fieldset>
-      </form>
+    <section id="playground" aria-labelledby="pg-title">
+      <h2 id="pg-title">Playground</h2>
+      <p class="intro">Change any option and the select is rebuilt with it. The code under it always matches what you see.</p>
+      <div class="pg">
+        <div class="pg-stage" id="pg-stage" data-stage="light">
+          <form class="pg-form" id="pg-form">
+            <label class="pg-label" for="pg-field" id="pg-label">Country</label>
+            <div id="pg-holder"></div>
+            <div class="pg-actions">
+              <button type="submit" class="btn btn-primary">Submit the form</button>
+              <button type="button" class="btn" id="pg-add">Add an option</button>
+              <button type="button" class="btn" id="pg-clear">Clear the value</button>
+            </div>
+            <p class="pg-result" id="pg-result" role="status"></p>
+          </form>
+        </div>
+
+        <div class="pg-info">
+          <div class="pg-box"><h3>Value</h3><output id="pg-value" for="pg-field"></output></div>
+          <div class="pg-box"><h3>Events</h3><ol class="pg-log" id="pg-log" aria-live="off"></ol></div>
+        </div>
+
+        <div class="pg-code output">
+          <div class="tabs" role="tablist" aria-label="Code for this select">
+            <button type="button" role="tab" id="tab-js" aria-selected="true" aria-controls="pg-code">JavaScript</button>
+            <button type="button" role="tab" id="tab-html" aria-selected="false" aria-controls="pg-code">HTML and Blade</button>
+            <button type="button" class="copy" id="pg-copy">Copy</button>
+          </div>
+          <pre class="out" id="pg-code" role="tabpanel" aria-labelledby="tab-js"></pre>
+        </div>
+
+        <form class="pg-controls" id="pg-opts" aria-label="Options">
+          <fieldset>
+            <legend>Data</legend>
+            <div class="chips">
+              <label><input type="radio" name="source" value="countries" checked><span>Countries in groups</span></label>
+              <label><input type="radio" name="source" value="skills"><span>Skills</span></label>
+              <label><input type="radio" name="source" value="team"><span>Team members</span></label>
+              <label><input type="radio" name="source" value="api"><span>Products from an API</span></label>
+            </div>
+            <label class="switch" data-needs="template"><input type="checkbox" name="template"><span>Custom option design</span></label>
+            <p class="note" id="pg-source-note"></p>
+          </fieldset>
+          <fieldset>
+            <legend>Selection</legend>
+            <label class="switch"><input type="checkbox" name="multiple"><span>Multiple</span></label>
+            <label class="field" data-needs="multiple"><span>Most selections</span><input type="number" name="max" min="1" max="99" placeholder="Any"></label>
+            <label class="field" data-needs="multiple"><span>Most chips shown</span><input type="number" name="maxChips" min="1" max="99" placeholder="Fit"></label>
+            <label class="switch" data-needs="multiple"><input type="checkbox" name="multiline"><span>Let chips wrap onto more lines</span></label>
+            <label class="switch" data-needs="multiple"><input type="checkbox" name="hideSelected"><span>Hide chosen options in the list</span></label>
+            <label class="switch"><input type="checkbox" name="create"><span>Let people add their own</span></label>
+            <div class="field"><span>Close after choosing</span>
+              <div class="seg"><label><input type="radio" name="closeOnSelect" value="" checked><span>Default</span></label><label><input type="radio" name="closeOnSelect" value="true"><span>Yes</span></label><label><input type="radio" name="closeOnSelect" value="false"><span>No</span></label></div></div>
+            <div class="field"><span>Clear button</span>
+              <div class="seg"><label><input type="radio" name="clearable" value="" checked><span>Default</span></label><label><input type="radio" name="clearable" value="true"><span>On</span></label><label><input type="radio" name="clearable" value="false"><span>Off</span></label></div></div>
+          </fieldset>
+          <fieldset>
+            <legend>Search</legend>
+            <label class="switch"><input type="checkbox" name="searchable" checked><span>Searchable</span></label>
+            <label class="field" data-needs="api"><span>Letters before searching</span><input type="number" name="minQueryLength" min="0" max="5" value="0"></label>
+            <label class="field" data-needs="api"><span>Wait after typing (ms)</span><input type="number" name="debounce" min="0" max="2000" step="50" value="250"></label>
+            <label class="switch" data-needs="api"><input type="checkbox" name="preload"><span>Load results before typing</span></label>
+          </fieldset>
+          <fieldset>
+            <legend>Form</legend>
+            <label class="switch"><input type="checkbox" name="required"><span>Required</span></label>
+            <label class="switch"><input type="checkbox" name="disabled"><span>Disabled</span></label>
+            <label class="field field-wide"><span>Placeholder</span><input type="text" name="placeholder" placeholder="Default: Select…" maxlength="60"></label>
+          </fieldset>
+          <fieldset>
+            <legend>Look</legend>
+            <div class="chips" id="pg-themes"></div>
+            <div class="field"><span>Size</span>
+              <div class="seg"><label><input type="radio" name="size" value="sm"><span>Small</span></label><label><input type="radio" name="size" value="md" checked><span>Medium</span></label><label><input type="radio" name="size" value="lg"><span>Large</span></label></div></div>
+            <div class="field"><span>Language</span>
+              <div class="seg"><label><input type="radio" name="lang" value="en" checked><span>English</span></label><label><input type="radio" name="lang" value="ar"><span>العربية</span></label></div></div>
+            <label class="field"><span>List height (px)</span><input type="number" name="maxHeight" min="120" max="600" step="20" value="280"></label>
+          </fieldset>
+          <button type="reset" class="btn">Reset all options</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="examples" aria-labelledby="ex-title">
+      <h2 id="ex-title">Examples</h2>
       <div class="demos">
         <div class="demo">
           <h3>Local options with groups</h3>

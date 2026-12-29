@@ -112,6 +112,8 @@ export declare class GhostSelect {
   readonly wrap: HTMLDivElement;
   readonly control: HTMLDivElement;
   readonly dropdown: HTMLDivElement;
+  /** The × button that clears the value. */
+  readonly clearBtn: HTMLButtonElement;
   readonly list: HTMLDivElement;
   readonly search: HTMLInputElement | null;
   readonly input: HTMLInputElement | null;
