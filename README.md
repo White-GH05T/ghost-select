@@ -312,6 +312,12 @@ You can find every variable at the top of `dist/ghost-select.css`.
 | Backspace | Remove the last chip (multiple) |
 | Typing | Search, or jump to a match when search is off |
 
+## Use with AI assistants
+
+- **Skill:** `npx skills add White-GH05T/ghost-select` installs a skill that tells Claude Code, Cursor and other coding agents when and how to use ghostSelect.
+- **In your project:** the package ships an `AGENTS.md`, so agents read the real API from `node_modules/@white_ghost/ghost-select/AGENTS.md` instead of guessing.
+- **Docs for AI tools:** [ghost-select.vercel.app/llms.txt](https://ghost-select.vercel.app/llms.txt).
+
 ## Development
 
 ```bash

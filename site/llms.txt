@@ -1,0 +1,46 @@
+# ghostSelect
+
+> A searchable select for local, API and dynamic data: single and multiple selection, tags, custom templates, cancelable events and 8 themes. No dependencies. It works inside modals and next to any CSS framework, and keeps the native select in the form, so Laravel, Livewire and plain forms keep working.
+
+- npm: `@white_ghost/ghost-select`
+- Script tag: `https://cdn.jsdelivr.net/npm/@white_ghost/ghost-select@1/dist/ghost-select.min.js`
+- Types: `https://cdn.jsdelivr.net/npm/@white_ghost/ghost-select@1/types/index.d.ts`
+
+## Docs
+
+- [README](https://github.com/White-GH05T/ghost-select/blob/main/README.md): every option, method and event
+- [Options playground](https://ghost-select.vercel.app/#playground): change options and copy the generated code
+- [Methods and events playground](https://ghost-select.vercel.app/#api)
+- [Skill for AI agents](https://github.com/White-GH05T/ghost-select/blob/main/skills/ghost-select/SKILL.md): install with `npx skills add White-GH05T/ghost-select`
+
+## Quick start
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@white_ghost/ghost-select@1/dist/ghost-select.min.js"></script>
+<select name="city" data-ghost-select data-placeholder="Choose a city">
+  <option value=""></option>
+  <option value="dxb">Dubai</option>
+  <option value="auh">Abu Dhabi</option>
+</select>
+<select name="tags[]" multiple data-ghost-select data-create></select>
+<select name="user_id" data-ghost-select data-url="/api/users?q={query}&page={page}"></select>
+```
+
+```js
+import GhostSelect from '@white_ghost/ghost-select';
+const s = new GhostSelect('#tags', { multiple: true, create: true, max: 5 });
+s.on('change', value => console.log(value));
+s.on('deselecting', e => { if (!confirm('Remove?')) e.preventDefault(); });
+```
+
+## Options
+
+options, multiple, placeholder, searchable, clearable, disabled, max, maxChips, multiline, hideSelected, closeOnSelect, create, createDelimiter, tokenizer, searchFields, maxOptions, minOptionsForSearch, maxQueryLength, match, sort, selectOnClose, url, load, map, fetchOptions, params, minQueryLength, preload, debounce, cache, theme (light, dark, auto, paper, ocean, contrast, minimal, midnight), size (sm, md, lg), dir, lang (en, ar), labels, maxHeight, dropdownWidth (px or 'auto'), width, className, dropdownClass, controlClass, render { option, item, group, empty, loading, create }, debug, injectStyles, nonce, on.
+
+## Methods
+
+getValue, getSelected, getText, isSelected, setValue(value, { silent }), select, deselect, selectAll({ visible }), deselectAll, clear, getOptions, getOption, setOptions, addOption, updateOption, disableOption, enableOption, removeOption, clearOptions, createOption, refresh, open, close, toggle, searchFor, reload, focus, enable, disable, setTheme, setPlaceholder, on, once, off, destroy. Statics: GhostSelect.autoInit, GhostSelect.get, GhostSelect.css.
+
+## Events
+
+Cancelable (call event.preventDefault() or return false): opening, closing, selecting, deselecting, clearing, creating. Others: ready, open, close, select, deselect, clear, create, change, limit, highlight, search, loading, load, error, update, focus, blur, destroy. Each is also a bubbling DOM event on the select named gs:<event>, with the payload in event.detail.

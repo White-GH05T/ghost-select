@@ -1,6 +1,6 @@
 {
   "name": "@white_ghost/ghost-select",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A searchable select for local, API and dynamic data: single and multiple, tags, custom templates, 8 themes, works in modals and with any CSS framework. No dependencies.",
   "type": "module",
   "main": "./dist/ghost-select.js",
@@ -10,26 +10,64 @@
   "unpkg": "./dist/ghost-select.min.js",
   "jsdelivr": "./dist/ghost-select.min.js",
   "exports": {
-    ".": { "types": "./types/index.d.ts", "import": "./dist/ghost-select.js", "default": "./dist/ghost-select.js" },
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/ghost-select.js",
+      "default": "./dist/ghost-select.js"
+    },
     "./css": "./dist/ghost-select.css",
     "./style.css": "./dist/ghost-select.css",
     "./dist/*": "./dist/*",
     "./package.json": "./package.json"
   },
-  "files": ["dist", "types"],
-  "sideEffects": ["*.css", "./dist/ghost-select.min.js"],
+  "files": [
+    "dist",
+    "types",
+    "AGENTS.md"
+  ],
+  "sideEffects": [
+    "*.css",
+    "./dist/ghost-select.min.js"
+  ],
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
     "site": "node build.mjs && node site/build-site.mjs",
     "prepublishOnly": "npm run build && npm test"
   },
-  "devDependencies": { "esbuild": "0.28.2", "playwright": "1.63.0" },
-  "publishConfig": { "access": "public" },
-  "keywords": ["select", "dropdown", "select2", "choices", "tom-select", "multiselect", "autocomplete", "combobox", "tags", "searchable", "ajax", "laravel", "livewire", "modal", "rtl", "arabic"],
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.63.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "select",
+    "dropdown",
+    "select2",
+    "choices",
+    "tom-select",
+    "multiselect",
+    "autocomplete",
+    "combobox",
+    "tags",
+    "searchable",
+    "ajax",
+    "laravel",
+    "livewire",
+    "modal",
+    "rtl",
+    "arabic"
+  ],
   "homepage": "https://ghost-select.vercel.app",
-  "repository": { "type": "git", "url": "git+https://github.com/White-GH05T/ghost-select.git" },
-  "bugs": { "url": "https://github.com/White-GH05T/ghost-select/issues" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/White-GH05T/ghost-select.git"
+  },
+  "bugs": {
+    "url": "https://github.com/White-GH05T/ghost-select/issues"
+  },
   "author": "Abdul Rahman M (https://www.abdrahman.in)",
   "license": "MIT"
 }

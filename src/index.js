@@ -2,7 +2,7 @@
 import { GhostSelect, DEFAULTS, CSS } from './select.js';
 import { LANGS } from './i18n.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 export function createSelect(target, options) { return new GhostSelect(target, options); }
 
