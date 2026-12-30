@@ -51,7 +51,7 @@ city.on('change', value => console.log(value));
 </select>
 ```
 
-Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-multiline`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected`, `data-max-height`, `data-min-options-for-search`, `data-max-query-length`, `data-select-on-close`, `data-close-on-select`, `data-width` and `data-dropdown-class`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
+Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-multiline`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected`, `data-max-height`, `data-min-options-for-search`, `data-max-query-length`, `data-select-on-close`, `data-close-on-select`, `data-width`, `data-dropdown-class`, `data-control-class`, `data-dropdown-width="auto"`, `data-create-delimiter=",; "` (each character separates tags) and `data-debug`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
 
 ### Laravel
 
@@ -101,7 +101,8 @@ new GhostSelect('#el', {
   hideSelected: false,
   closeOnSelect: null,      // default: true for single, false for multiple
   create: false,            // true, or (text) => option | Promise<option>
-  createDelimiter: ',',
+  createDelimiter: ',',     // or several: [',', ';', ' '], or a RegExp
+  tokenizer: null,          // your own splitting: (text) => ({ tokens: ['a', 'b'], rest: 'c' })
   searchFields: ['label'],  // also search your data fields: ['label', 'email']
   maxOptions: 300,          // most options rendered at once
   minOptionsForSearch: 0,   // single: hide the search box for lists shorter than this
@@ -113,8 +114,9 @@ new GhostSelect('#el', {
   url: null,                // '/api/users?q={query}&page={page}'
   load: null,               // async (query, { page, signal }) => options | { options, more }
   map: null,                // item => ({ value: item.id, label: item.name })
-  fetchOptions: {},         // headers, credentials…
-  minQueryLength: 0,
+  fetchOptions: {},         // method, headers, credentials…
+  params: null,             // extra parameters: { country: 'ae' } or (query, page) => ({ … })
+  minQueryLength: 0,        // letters needed before searching (local lists too)
   preload: false,           // load on open, before typing (with minQueryLength)
   debounce: 250,
   cache: true,
@@ -125,10 +127,12 @@ new GhostSelect('#el', {
   labels: {},               // replace any text: { noResults: 'Nothing here' }
   dir: null,
   maxHeight: 280,
-  dropdownWidth: null,
+  dropdownWidth: null,      // px, 'auto' to fit the longest option, or null to match the field
   width: null,              // '320px', '100%'
   className: '',            // extra classes on the field
   dropdownClass: '',        // extra classes on the dropdown
+  controlClass: '',         // extra classes on the box that shows the value
+  debug: false,             // log every event to the console
   render: {},               // see Templates
   injectStyles: true, nonce: null,
   on: { change: value => {} },
@@ -151,6 +155,21 @@ new GhostSelect('#repo', {
 ```
 
 Requests are debounced, a new search cancels the previous one, and results are cached per search.
+
+Without `{query}` in the URL, `q` and `page` are added for you. `params` adds more, and a POST sends them as JSON:
+
+```js
+new GhostSelect('#user', {
+  url: '/api/users',                                   // GET /api/users?q=ab&page=1&team=5
+  params: (query, page) => ({ team: teamId }),
+});
+
+new GhostSelect('#product', {
+  url: '/api/products/search',
+  fetchOptions: { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken } },
+  params: { scope: 'active' },                         // body: {"q":"ab","page":1,"scope":"active"}
+});
+```
 
 ### Templates
 

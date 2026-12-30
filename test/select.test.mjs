@@ -719,3 +719,77 @@ test('options: hide search for short lists, longest search, your own match and s
   assert.deepEqual(p.errors, []);
   await p.close();
 });
+
+test('more options: request params and POST, tag separators and tokenizer, auto width, classes, debug, local min length', async () => {
+  const p = await open();
+  // capture remote requests
+  const requests = [];
+  await p.route('**/api/echo**', async route => {
+    const req = route.request();
+    requests.push({ method: req.method(), url: req.url().replace(/^https?:\/\/[^/]+/, ''), body: req.postData() });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, name: 'One' }]) });
+  });
+  await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const add = o => { const s = new GS(document.createElement('select'), { debounce: 0, ...o }); box.append(s.wrap); return s; };
+    const wait = () => new Promise(r => setTimeout(r, 120));
+    const a = add({ url: '/api/echo', params: (q, page) => ({ country: 'ae', tags: ['x', 'y'] }) });
+    a.searchFor('dub'); await wait(); a.close();
+    const b = add({ url: '/api/echo?q={query}&p={page}', params: { lang: 'ar' } });
+    b.searchFor('abu'); await wait(); b.close();
+    const c = add({ url: '/api/echo', fetchOptions: { method: 'POST', headers: { 'X-CSRF-TOKEN': 't' } }, params: { scope: 'all' } });
+    c.searchFor('shj'); await wait(); c.close();
+  });
+  assert.deepEqual(requests.map(r => [r.method, r.url, r.body]), [
+    ['GET', '/api/echo?q=dub&page=1&country=ae&tags%5B%5D=x&tags%5B%5D=y', null],
+    ['GET', '/api/echo?q=abu&p=1&lang=ar', null],
+    ['POST', '/api/echo', '{"q":"shj","page":1,"scope":"all"}'],
+  ]);
+  const r = await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const out = {};
+    const add = (o, multiple = false) => { const s = new GS(Object.assign(document.createElement('select'), { multiple }), o); box.append(s.wrap); return s; };
+    // several separators
+    const t = add({ create: true, createDelimiter: [',', ';', ' '] }, true);
+    t.input.value = 'php;js go,rust';
+    t.input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r));
+    out.tokens = [t.getValue(), t.input.value];
+    // your own tokenizer: split on " and "
+    const k = add({ create: true, tokenizer: text => { const parts = text.split(/\s+and\s+/i); return { tokens: parts.slice(0, -1), rest: parts.at(-1) }; } }, true);
+    k.input.value = 'red and green and bl';
+    k.input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r));
+    out.tokenizer = [k.getValue(), k.input.value];
+    // the dropdown fits its longest option, never narrower than the field
+    const w = add({ options: ['A', 'An option with a very long label that needs room to be read'], dropdownWidth: 'auto', width: '140px', controlClass: 'my-box' });
+    w.open();
+    out.width = [w.control.getBoundingClientRect().width, w.dropdown.getBoundingClientRect().width > 300, w.control.classList.contains('my-box')];
+    w.close();
+    // local lists can need a few letters first
+    const m = add({ options: ['Dubai', 'Doha', 'Delhi'], minQueryLength: 2 });
+    m.open();
+    out.minBefore = [m.visible.length, m.list.textContent];
+    m.searchFor('do');
+    out.minAfter = m.visible.map(v => m.getOption(v).label);
+    m.close();
+    // debug logs every event
+    const logs = [];
+    const orig = console.debug;
+    console.debug = (...a) => logs.push(a[0]);
+    const d = add({ options: ['x'], debug: true });
+    d.select('x');
+    console.debug = orig;
+    out.debug = logs.map(l => l.replace(/gs-\d+/, 'gs-N'));
+    return out;
+  });
+  assert.deepEqual(r.tokens, [['php', 'js', 'go'], 'rust']);
+  assert.deepEqual(r.tokenizer, [['red', 'green'], 'bl']);
+  assert.deepEqual(r.width, [140, true, true]);
+  assert.equal(r.minBefore[0], 0);
+  assert.match(r.minBefore[1], /2/);
+  assert.deepEqual(r.minAfter, ['Doha']);
+  assert.deepEqual(r.debug, ['[ghostSelect gs-N] selecting', '[ghostSelect gs-N] change', '[ghostSelect gs-N] select']);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

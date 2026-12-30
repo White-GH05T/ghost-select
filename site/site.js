@@ -83,6 +83,7 @@ function readState() {
     searchable: on('searchable'), minQueryLength: num('minQueryLength') ?? 0, debounce: num('debounce') ?? 250, preload: on('preload'),
     required: on('required'), disabled: on('disabled'), placeholder: (f.get('placeholder') || '').trim(),
     theme: f.get('theme'), size: f.get('size'), lang: f.get('lang'), maxHeight: num('maxHeight') ?? 280,
+    separators: f.get('separators') ?? ',', autoWidth: on('autoWidth'),
   };
 }
 
@@ -100,13 +101,15 @@ function toOptions(s) {
     if (s.hideSelected) o.hideSelected = true;
   }
   if (s.create) o.create = true;
+  if (s.create && s.multiple && s.separators !== ',') o.createDelimiter = [...s.separators];
+  if (s.minQueryLength) o.minQueryLength = s.minQueryLength;
+  if (s.autoWidth) o.dropdownWidth = 'auto';
   if (s.closeOnSelect !== null) o.closeOnSelect = s.closeOnSelect;
   if (s.clearable !== null) o.clearable = s.clearable;
   if (!s.searchable) o.searchable = false;
   if (!s.multiple && s.selectOnClose) o.selectOnClose = true;
   if (!s.multiple && s.minOptionsForSearch) o.minOptionsForSearch = s.minOptionsForSearch;
   if (s.source === 'api') {
-    if (s.minQueryLength) o.minQueryLength = s.minQueryLength;
     if (s.debounce !== 250) o.debounce = s.debounce;
     if (s.preload) o.preload = true;
   }
@@ -182,7 +185,7 @@ function build() {
   addBtn.title = s.source === 'api' ? 'API results come from the server' : '';
   document.getElementById('pg-source-note').textContent = src.note;
   // dim the options that don't apply right now
-  const applies = { multiple: s.multiple, single: !s.multiple, api: s.source === 'api', template: src.template };
+  const applies = { multiple: s.multiple, single: !s.multiple, api: s.source === 'api', template: src.template, tags: s.multiple && s.create };
   for (const el of opts.querySelectorAll('[data-needs]')) {
     const ok = applies[el.dataset.needs];
     el.classList.toggle('is-off', !ok);
@@ -205,7 +208,7 @@ function jsCode(s) {
     if (s.template) L.push('map: p => ({ value: p.id, label: p.name, data: p }),');
   }
   const o = toOptions(s);
-  for (const k of ['max', 'maxChips', 'multiline', 'hideSelected', 'create', 'closeOnSelect', 'clearable', 'searchable', 'minOptionsForSearch', 'selectOnClose', 'minQueryLength', 'debounce', 'preload', 'placeholder', 'theme', 'size', 'lang', 'maxHeight']) {
+  for (const k of ['max', 'maxChips', 'multiline', 'hideSelected', 'create', 'closeOnSelect', 'clearable', 'searchable', 'minOptionsForSearch', 'selectOnClose', 'createDelimiter', 'dropdownWidth', 'minQueryLength', 'debounce', 'preload', 'placeholder', 'theme', 'size', 'lang', 'maxHeight']) {
     if (k in o) L.push(`${k}: ${JSON.stringify(o[k]).replace(/"/g, "'")},`);
   }
   if (s.template && s.source === 'team') {
@@ -249,7 +252,8 @@ function htmlCode(s) {
   if (s.source === 'team') json.searchFields = ['label', 'role'];
   attr.push(Object.keys(json).length ? `data-ghost-select='${JSON.stringify(json)}'` : 'data-ghost-select');
   if (s.source === 'api') attr.push('data-url="/api/products?q={query}&page={page}"');
-  const map = { placeholder: 'placeholder', theme: 'theme', size: 'size', lang: 'lang', max: 'max', maxChips: 'max-chips', minQueryLength: 'min-query-length', maxHeight: 'max-height', minOptionsForSearch: 'min-options-for-search' };
+  const map = { placeholder: 'placeholder', theme: 'theme', size: 'size', lang: 'lang', max: 'max', maxChips: 'max-chips', minQueryLength: 'min-query-length', maxHeight: 'max-height', minOptionsForSearch: 'min-options-for-search', dropdownWidth: 'dropdown-width' };
+  if (o.createDelimiter) attr.push(`data-create-delimiter="${o.createDelimiter.join('').replace(/"/g, '&quot;')}"`);
   for (const [k, a] of Object.entries(map)) if (k in o) attr.push(`data-${a}="${String(o[k]).replace(/"/g, '&quot;')}"`);
   const flags = { multiline: 'multiline', create: 'create', preload: 'preload', hideSelected: 'hide-selected', selectOnClose: 'select-on-close' };
   for (const [k, a] of Object.entries(flags)) if (o[k]) attr.push(`data-${a}`);

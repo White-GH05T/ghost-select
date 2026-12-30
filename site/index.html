@@ -74,6 +74,7 @@
             <label class="switch" data-needs="multiple"><input type="checkbox" name="multiline"><span>Let chips wrap onto more lines</span></label>
             <label class="switch" data-needs="multiple"><input type="checkbox" name="hideSelected"><span>Hide chosen options in the list</span></label>
             <label class="switch"><input type="checkbox" name="create"><span>Let people add their own</span></label>
+            <label class="field" data-needs="tags"><span>Characters that split new tags</span><input type="text" name="separators" value="," maxlength="6" style="width:84px"></label>
             <label class="switch"><input type="checkbox" name="blockRemove"><span>Stop removals with an event</span></label>
             <label class="switch" data-needs="single"><input type="checkbox" name="selectOnClose"><span>Tab or a click outside picks the highlighted option</span></label>
             <div class="field"><span>Close after choosing</span>
@@ -85,7 +86,7 @@
             <legend>Search</legend>
             <label class="switch"><input type="checkbox" name="searchable" checked><span>Searchable</span></label>
             <label class="field" data-needs="single"><span>Hide search for lists under</span><input type="number" name="minOptionsForSearch" min="0" max="50" value="0"></label>
-            <label class="field" data-needs="api"><span>Letters before searching</span><input type="number" name="minQueryLength" min="0" max="5" value="0"></label>
+            <label class="field"><span>Letters before searching</span><input type="number" name="minQueryLength" min="0" max="5" value="0"></label>
             <label class="field" data-needs="api"><span>Wait after typing (ms)</span><input type="number" name="debounce" min="0" max="2000" step="50" value="250"></label>
             <label class="switch" data-needs="api"><input type="checkbox" name="preload"><span>Load results before typing</span></label>
           </fieldset>
@@ -103,6 +104,7 @@
             <div class="field"><span>Language</span>
               <div class="seg"><label><input type="radio" name="lang" value="en" checked><span>English</span></label><label><input type="radio" name="lang" value="ar"><span>العربية</span></label></div></div>
             <label class="field"><span>List height (px)</span><input type="number" name="maxHeight" min="120" max="600" step="20" value="280"></label>
+            <label class="switch"><input type="checkbox" name="autoWidth"><span>Fit the list to the longest option</span></label>
           </fieldset>
           <button type="reset" class="btn">Reset all options</button>
         </form>

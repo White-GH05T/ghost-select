@@ -14,7 +14,8 @@ const bool = v => v != null && v !== 'false';
  * and data-* attributes: data-placeholder, data-theme, data-size, data-lang, data-dir, data-search="false",
  * data-clearable, data-max, data-max-chips, data-multiline, data-create, data-url, data-min-query-length, data-preload,
  * data-hide-selected, data-max-height, data-min-options-for-search, data-max-query-length, data-select-on-close,
- * data-close-on-select, data-width, data-dropdown-class.
+ * data-close-on-select, data-width, data-dropdown-class, data-control-class, data-dropdown-width ("auto" or px),
+ * data-create-delimiter (each character separates tags) and data-debug.
  */
 export function autoInit(selector = '[data-ghost-select]', base = {}) {
   return [...document.querySelectorAll(selector)].filter(el => !el.ghostSelect).map(el => {
@@ -42,6 +43,10 @@ export function autoInit(selector = '[data-ghost-select]', base = {}) {
     if (d.closeOnSelect != null) o.closeOnSelect = bool(d.closeOnSelect);
     if (d.width) o.width = d.width;
     if (d.dropdownClass) o.dropdownClass = d.dropdownClass;
+    if (d.controlClass) o.controlClass = d.controlClass;
+    if (d.dropdownWidth) o.dropdownWidth = d.dropdownWidth === 'auto' ? 'auto' : +d.dropdownWidth;
+    if (d.createDelimiter) o.createDelimiter = [...d.createDelimiter];   // each character separates tags
+    if (d.debug != null) o.debug = bool(d.debug);
     return new GhostSelect(el, o);
   });
 }

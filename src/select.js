@@ -21,7 +21,8 @@ export const DEFAULTS = {
   hideSelected: false,        // remove chosen options from the list (multiple)
   closeOnSelect: null,        // default: true for single, false for multiple
   create: false,              // let users add options: true, or (text) => option | Promise<option>
-  createDelimiter: ',',       // typing this creates a tag (multiple + create)
+  createDelimiter: ',',       // typing this creates a tag: a string, a list like [',', ';'] or a RegExp
+  tokenizer: null,            // your own splitting: (text, select) => { tokens: ['a', 'b'], rest: 'c' }
   searchFields: ['label'],    // option fields (or data fields) that search looks in
   maxOptions: 300,            // most options rendered at once; search narrows the rest
   minOptionsForSearch: 0,     // single: hide the search box when there are fewer options than this
@@ -33,7 +34,8 @@ export const DEFAULTS = {
   url: null,                  // 'https://api.test/users?q={query}&page={page}'
   load: null,                 // async (query, { page, signal, select }) => options | { options, more }
   map: null,                  // turn an API item into an option
-  fetchOptions: {},           // passed to fetch(): headers, credentials, …
+  fetchOptions: {},           // passed to fetch(): method, headers, credentials, …
+  params: null,               // extra request parameters: an object, or (query, page, select) => object
   minQueryLength: 0,
   preload: false,             // load results when the dropdown opens, before typing
   debounce: 250,
@@ -49,6 +51,8 @@ export const DEFAULTS = {
   width: null,                // the field's CSS width, like '320px' or '100%'
   className: '',              // extra classes on the field
   dropdownClass: '',          // extra classes on the dropdown
+  controlClass: '',           // extra classes on the box that shows the value
+  debug: false,               // log every event to the console
   render: {},                 // { option, item, group, empty, loading, create }
   injectStyles: true,
   nonce: null,
@@ -135,7 +139,7 @@ export class GhostSelect {
     if (o.dir) wrap.dir = o.dir; else if (o.lang === 'ar') wrap.dir = 'rtl';
 
     const control = d.createElement('div');
-    control.className = 'gs-control';
+    control.className = `gs-control${o.controlClass ? ` ${o.controlClass}` : ''}`;
     control.id = `${this.id}-control`;
 
     const values = d.createElement('div');
@@ -261,10 +265,10 @@ export class GhostSelect {
     if (input) {
       input.addEventListener('input', () => {
         const o = this.options;
-        if (o.create && o.createDelimiter && input.value.includes(o.createDelimiter)) {
-          const parts = input.value.split(o.createDelimiter);
-          input.value = parts.pop();
-          parts.map(p => p.trim()).filter(Boolean).forEach(p => this.createOption(p));
+        const split = o.create ? this.tokenize(input.value) : null;
+        if (split) {
+          input.value = split.rest;
+          split.tokens.forEach(t => this.createOption(t));
         }
         this.sizeInput();
         if (!this.isOpen) this.open();
@@ -325,6 +329,22 @@ export class GhostSelect {
         this.native.form.addEventListener('reset', this._onReset);
       }
     }
+  }
+
+  /** Splits typed text into new tags, by createDelimiter or your tokenizer. Returns null when there's nothing to split. */
+  tokenize(text) {
+    const o = this.options;
+    if (typeof o.tokenizer === 'function') {
+      const r = o.tokenizer(text, this);
+      return r && r.tokens?.length ? { tokens: r.tokens.map(String).map(t => t.trim()).filter(Boolean), rest: r.rest ?? '' } : null;
+    }
+    const d = o.createDelimiter;
+    if (!d || (Array.isArray(d) && !d.length)) return null;
+    const re = d instanceof RegExp ? d : new RegExp((Array.isArray(d) ? d : [d]).map(x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+    const parts = String(text).split(re);
+    if (parts.length < 2) return null;
+    const rest = parts.pop();
+    return { tokens: parts.map(t => (t ?? '').trim()).filter(Boolean), rest };
   }
 
   focusTarget() { return this.isOpen && this.searchOn() ? this.search : this.focusEl; }
@@ -815,7 +835,7 @@ export class GhostSelect {
       if (node) m.appendChild(node); else m.textContent = text;
       list.appendChild(m);
     };
-    if (this.isRemote() && q.length < o.minQueryLength && !(o.preload && !q)) {
+    if (q.length < o.minQueryLength && !(o.preload && !q)) {   // local lists too
       msg('gs-hint', this.t('minChars', o.minQueryLength));
       return;
     }
@@ -942,8 +962,8 @@ export class GhostSelect {
       let result;
       if (o.load) result = await o.load(query, { page, signal: controller.signal, select: this });
       else {
-        const url = o.url.replace(/\{query\}/g, encodeURIComponent(query)).replace(/\{page\}/g, page);
-        const res = await fetch(url, { headers: { Accept: 'application/json', ...(o.fetchOptions.headers || {}) }, ...o.fetchOptions, signal: controller.signal });
+        const { url, init } = this.request(query, page);
+        const res = await fetch(url, { ...init, signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         result = await res.json();
       }
@@ -962,6 +982,34 @@ export class GhostSelect {
       this.emit('error', { message: this.t('loadError'), error });
       if (this.isOpen) this.renderList();
     }
+  }
+
+  /**
+   * Builds the request for url. {query} and {page} in the URL are filled in; without them, q and page
+   * are added. params adds more. With fetchOptions.method 'POST' (or PUT), they're sent as a JSON body.
+   */
+  request(query, page) {
+    const o = this.options;
+    const extra = typeof o.params === 'function' ? (o.params(query, page, this) || {}) : (o.params || {});
+    const placeholders = /\{(query|page)\}/.test(o.url);
+    const values = placeholders ? { ...extra } : { q: query, page, ...extra };
+    let url = o.url.replace(/\{query\}/g, encodeURIComponent(query)).replace(/\{page\}/g, page);
+    const method = String(o.fetchOptions.method || 'GET').toUpperCase();
+    const headers = { Accept: 'application/json', ...(o.fetchOptions.headers || {}) };
+    const init = { ...o.fetchOptions, method, headers };
+    if (method === 'GET' || method === 'HEAD') {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(values)) {
+        if (v == null) continue;
+        if (Array.isArray(v)) v.forEach(x => qs.append(`${k}[]`, x)); else qs.append(k, v);
+      }
+      const str = qs.toString();
+      if (str) url += (url.includes('?') ? '&' : '?') + str;
+    } else if (!o.fetchOptions.body) {
+      init.body = JSON.stringify({ ...(placeholders ? {} : { q: query, page }), ...extra });
+      init.headers = { 'Content-Type': 'application/json', ...headers };
+    }
+    return { url, init };
   }
 
   /** Remote: forgets cached results and loads the current search again. */
@@ -1039,7 +1087,11 @@ export class GhostSelect {
     if (!this.isOpen) return;
     const dd = this.dropdown, r = this.control.getBoundingClientRect();
     const vw = document.documentElement.clientWidth, vh = window.innerHeight;
-    const width = this.options.dropdownWidth || r.width;
+    let width = this.options.dropdownWidth || r.width;
+    if (this.options.dropdownWidth === 'auto') {   // as wide as the longest option, never narrower than the field
+      dd.style.width = 'max-content';
+      width = Math.min(vw - 16, Math.max(r.width, dd.offsetWidth));
+    }
     dd.style.width = `${width}px`;
     this.list.style.maxHeight = `${this.options.maxHeight}px`;
     const chrome = dd.offsetHeight - this.list.offsetHeight;
@@ -1169,6 +1221,7 @@ export class GhostSelect {
    */
   emit(ev, payload, cancelable = false) {
     let ok = true;
+    if (this.options.debug) console.debug(`[ghostSelect ${this.id}] ${ev}`, payload);
     for (const fn of [...(this.listeners[ev] || [])]) {
       try { if (fn(payload, this) === false && cancelable) ok = false; } catch (e) { console.error(e); }
     }

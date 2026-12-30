@@ -56,7 +56,10 @@ export interface GhostSelectOptions {
   /** Let users add options. A function can return the option to add (or a Promise of it). */
   create?: boolean | ((text: string, context: { select: GhostSelect }) => OptionInput | Promise<OptionInput>);
   /** Typing this character creates a tag. Default ','. */
-  createDelimiter?: string | null;
+  /** Typing this creates a tag: a string, a list like [',', ';'], or a RegExp. Default ','. */
+  createDelimiter?: string | string[] | RegExp | null;
+  /** Your own splitting of typed text into tags. */
+  tokenizer?: ((text: string, select: GhostSelect) => { tokens: string[]; rest?: string } | null) | null;
   /** Option fields (or data fields) that search looks in. Default ['label']. */
   searchFields?: string[];
   /** Most options rendered at once. Default 300. */
@@ -79,6 +82,8 @@ export interface GhostSelectOptions {
   map?: ((item: any) => OptionInput) | null;
   /** Passed to fetch() for url: headers, credentials… */
   fetchOptions?: RequestInit;
+  /** Extra request parameters for url. Without {query} in the URL, q and page are added too. With fetchOptions.method 'POST', they're sent as JSON. */
+  params?: Record<string, unknown> | ((query: string, page: number, select: GhostSelect) => Record<string, unknown>) | null;
   minQueryLength?: number;
   /** Load results on open, before typing (useful with minQueryLength). */
   preload?: boolean;
@@ -92,13 +97,18 @@ export interface GhostSelectOptions {
   /** List height in px. Default 280. */
   maxHeight?: number;
   /** Dropdown width in px; default matches the control. */
-  dropdownWidth?: number | null;
+  /** Dropdown width in px, 'auto' to fit the longest option, or null to match the field. */
+  dropdownWidth?: number | 'auto' | null;
   /** The field's CSS width, like '320px' or '100%'. */
   width?: string | number | null;
   /** Extra classes on the field. */
   className?: string;
   /** Extra classes on the dropdown. */
   dropdownClass?: string;
+  /** Extra classes on the box that shows the value. */
+  controlClass?: string;
+  /** Log every event to the console. */
+  debug?: boolean;
   render?: RenderOptions;
   /** Add the CSS to the page when no stylesheet is loaded. Default true. */
   injectStyles?: boolean;
