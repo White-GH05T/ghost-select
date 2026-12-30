@@ -24,6 +24,11 @@ export const DEFAULTS = {
   createDelimiter: ',',       // typing this creates a tag (multiple + create)
   searchFields: ['label'],    // option fields (or data fields) that search looks in
   maxOptions: 300,            // most options rendered at once; search narrows the rest
+  minOptionsForSearch: 0,     // single: hide the search box when there are fewer options than this
+  maxQueryLength: null,       // longest search text
+  match: null,                // your own search: (option, query, { fold }) => boolean
+  sort: null,                 // order the matches: (options, query) => options
+  selectOnClose: false,       // single: closing the list with Tab or a click outside picks the highlighted option
   // remote data
   url: null,                  // 'https://api.test/users?q={query}&page={page}'
   load: null,                 // async (query, { page, signal, select }) => options | { options, more }
@@ -41,6 +46,9 @@ export const DEFAULTS = {
   labels: {},
   maxHeight: 280,             // list height in px
   dropdownWidth: null,        // px, or null to match the control
+  width: null,                // the field's CSS width, like '320px' or '100%'
+  className: '',              // extra classes on the field
+  dropdownClass: '',          // extra classes on the dropdown
   render: {},                 // { option, item, group, empty, loading, create }
   injectStyles: true,
   nonce: null,
@@ -120,7 +128,8 @@ export class GhostSelect {
   build(el) {
     const o = this.options, d = document, L = this.labels;
     const wrap = d.createElement('div');
-    wrap.className = `gs${o.multiple ? ' gs-multiple' : ' gs-single'}${o.multiple && o.multiline ? ' gs-multiline' : ''}`;
+    wrap.className = `gs${o.multiple ? ' gs-multiple' : ' gs-single'}${o.multiple && o.multiline ? ' gs-multiline' : ''}${o.className ? ` ${o.className}` : ''}`;
+    if (o.width) wrap.style.width = typeof o.width === 'number' ? `${o.width}px` : o.width;
     wrap.dataset.gsTheme = o.theme;
     wrap.dataset.gsSize = o.size;
     if (o.dir) wrap.dir = o.dir; else if (o.lang === 'ar') wrap.dir = 'rtl';
@@ -140,6 +149,7 @@ export class GhostSelect {
       input.autocomplete = 'off';
       input.spellcheck = false;
       input.setAttribute('autocapitalize', 'off');
+      if (o.maxQueryLength) input.maxLength = o.maxQueryLength;
     }
     const clear = d.createElement('button');
     clear.type = 'button';
@@ -156,7 +166,7 @@ export class GhostSelect {
     control.append(values, clear, arrow);
 
     const dropdown = d.createElement('div');
-    dropdown.className = 'gs-dropdown';
+    dropdown.className = `gs-dropdown${o.dropdownClass ? ` ${o.dropdownClass}` : ''}`;
     dropdown.id = `${this.id}-dropdown`;
     if (supportsPopover) dropdown.setAttribute('popover', 'manual'); else dropdown.hidden = true;
     let search = null;
@@ -170,7 +180,9 @@ export class GhostSelect {
       search.spellcheck = false;
       search.placeholder = L.search;
       search.setAttribute('aria-label', L.search);
+      if (o.maxQueryLength) search.maxLength = o.maxQueryLength;
       sw.appendChild(search);
+      this.searchWrap = sw;
       dropdown.appendChild(sw);
     }
     const list = d.createElement('div');
@@ -225,7 +237,11 @@ export class GhostSelect {
       if (this.isDisabled || e.target.closest('.gs-chip-remove,.gs-clear')) return;
       if (e.target === input) { if (!this.isOpen) this.open(); return; }
       e.preventDefault();
-      this.isOpen ? this.close() : this.open();
+      if (this.isOpen) this.close('toggle');
+      else {
+        if (!this.wrap.contains(document.activeElement)) this.focusEl.focus({ preventScroll: true });   // focus first, then open
+        this.open();
+      }
       this.focusTarget().focus();
     });
     clear.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); this.clear(); this.focusEl.focus(); });
@@ -260,6 +276,12 @@ export class GhostSelect {
       control.addEventListener('focus', () => this.wrap.classList.add('gs-focused'));
       control.addEventListener('blur', () => this.wrap.classList.remove('gs-focused'));
     }
+    this.wrap.addEventListener('focusin', () => { if (!this._hasFocus) { this._hasFocus = true; this.emit('focus', this); } });
+    this.wrap.addEventListener('focusout', e => {
+      if (this.wrap.contains(e.relatedTarget)) return;
+      this._hasFocus = false;
+      this.emit('blur', this);
+    });
     list.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the input
     list.addEventListener('click', e => {
       const opt = e.target.closest('.gs-option');
@@ -278,7 +300,7 @@ export class GhostSelect {
     this._onDoc = e => {
       if (!this.isOpen) return;
       const t = e.composedPath ? e.composedPath()[0] : e.target;
-      if (!this.wrap.contains(t)) this.close();
+      if (!this.wrap.contains(t)) this.close('outside');
     };
     document.addEventListener('pointerdown', this._onDoc, true);
     this._onMove = () => { this.hideTip(); if (this.isOpen) this.position(); };
@@ -305,7 +327,10 @@ export class GhostSelect {
     }
   }
 
-  focusTarget() { return this.isOpen && this.search ? this.search : this.focusEl; }
+  focusTarget() { return this.isOpen && this.searchOn() ? this.search : this.focusEl; }
+
+  /** True when the single select's search box is in use (minOptionsForSearch can hide it). */
+  searchOn() { return !!this.search && (this.isRemote() || this.order.length >= (this.options.minOptionsForSearch || 0)); }
 
   /* ================= data ================= */
 
@@ -337,6 +362,7 @@ export class GhostSelect {
     for (const v of pre) if (!this.selected.includes(v)) this.selected.push(v);
     if (!this.options.multiple) this.selected = this.selected.slice(-1);
     this.afterChange({ silent: silent || !pre.length && keepSelected });
+    if (!silent) this.emit('update', this.getOptions());
     return this;
   }
 
@@ -348,7 +374,7 @@ export class GhostSelect {
       if (!this.items.has(item.value)) this.order.push(item.value);
       this.items.set(item.value, item);
     }
-    if (!silent) { this.syncNativeOptions(); if (this.isOpen) this.renderList(); }
+    if (!silent) { this.syncNativeOptions(); if (this.isOpen) this.renderList(); this.emit('update', this.getOptions()); }
     return this;
   }
 
@@ -360,17 +386,44 @@ export class GhostSelect {
     this.selected = this.selected.filter(v => v !== value);
     this.native?.querySelector(`option[value="${CSS_ESCAPE(value)}"]`)?.remove();
     this.afterChange({ silent: was === this.selected.length });
+    this.emit('update', this.getOptions());
     return this;
   }
 
-  clearOptions() { this.items.clear(); this.order = []; this.selected = []; this.afterChange(); return this; }
+  clearOptions() { this.items.clear(); this.order = []; this.selected = []; this.afterChange(); this.emit('update', []); return this; }
 
   getOption(value) { return this.items.get(String(value)) || null; }
+
+  /** Every option, in display order. */
+  getOptions() { return this.order.map(v => this.items.get(v)).filter(Boolean); }
+
+  /** Changes an option in place: its label, disabled, group, className or data. */
+  updateOption(value, changes = {}) {
+    value = String(value);
+    const item = this.items.get(value);
+    if (!item) return this;
+    const { value: _ignored, ...rest } = changes;
+    Object.assign(item, rest);
+    if ('label' in rest) item.label = String(rest.label);
+    if ('disabled' in rest) item.disabled = !!rest.disabled;
+    const op = this.native ? [...this.native.options].find(x => x.value === value) : null;
+    if (op) { op.textContent = item.label; op.disabled = item.disabled; }
+    this.renderValue();
+    if (this.isOpen) this.renderList();
+    this.emit('update', this.getOptions());
+    return this;
+  }
+
+  disableOption(value) { return this.updateOption(value, { disabled: true }); }
+  enableOption(value) { return this.updateOption(value, { disabled: false }); }
 
   /* ================= value ================= */
 
   getValue() { return this.options.multiple ? [...this.selected] : (this.selected[0] ?? ''); }
   getSelected() { return this.selected.map(v => this.items.get(v)).filter(Boolean); }
+  isSelected(value) { return this.selected.includes(String(value)); }
+  /** The chosen label, or labels for a multiple select. */
+  getText() { const t = this.getSelected().map(i => i.label); return this.options.multiple ? t : (t[0] ?? ''); }
 
   setValue(value, { silent = false } = {}) {
     const list = (Array.isArray(value) ? value : value == null || value === '' ? [] : [value]).map(String).filter(v => this.items.has(v));
@@ -380,7 +433,34 @@ export class GhostSelect {
     return this;
   }
 
-  clear() { if (!this.selected.length) return this; this.selected = []; this.afterChange(); this.emit('clear', this); return this; }
+  clear() {
+    if (!this.selected.length) return this;
+    const removed = this.getSelected();
+    if (!this.before('clearing', { options: removed })) return this;
+    this.selected = [];
+    this.afterChange();
+    this.emit('clear', removed);
+    return this;
+  }
+
+  deselectAll() { return this.clear(); }
+
+  /** Multiple: selects every enabled option, up to max. With visible, only the options the search shows. */
+  selectAll({ visible = false } = {}) {
+    const o = this.options;
+    if (!o.multiple || this.isDisabled) return this;
+    const added = [];
+    for (const v of visible ? this.matches() : [...this.order]) {
+      const item = this.items.get(v);
+      if (!item || item.disabled || this.selected.includes(v)) continue;
+      if (o.max && this.selected.length >= o.max) { this.emit('limit', { max: o.max, value: v, option: item }); break; }
+      if (!this.before('selecting', { value: v, option: item })) continue;
+      this.selected.push(v);
+      added.push(item);
+    }
+    if (added.length) { this.afterChange(); added.forEach(i => this.emit('select', i)); }
+    return this;
+  }
 
   select(value) {
     value = String(value);
@@ -388,10 +468,16 @@ export class GhostSelect {
     if (!item || item.disabled || this.isDisabled) return false;
     if (this.options.multiple) {
       if (this.selected.includes(value)) return false;
-      if (this.options.max && this.selected.length >= this.options.max) { this.announce(this.t('maxReached', this.options.max)); return false; }
+      if (this.options.max && this.selected.length >= this.options.max) {
+        this.announce(this.t('maxReached', this.options.max));
+        this.emit('limit', { max: this.options.max, value, option: item });
+        return false;
+      }
+      if (!this.before('selecting', { value, option: item })) return false;
       this.selected.push(value);
     } else {
       if (this.selected[0] === value) return true;
+      if (!this.before('selecting', { value, option: item })) return false;
       this.selected = [value];
     }
     this.afterChange();
@@ -402,6 +488,7 @@ export class GhostSelect {
   deselect(value) {
     value = String(value);
     if (!this.selected.includes(value)) return false;
+    if (!this.before('deselecting', { value, option: this.items.get(value) })) return false;
     this.selected = this.selected.filter(v => v !== value);
     this.afterChange();
     this.emit('deselect', this.items.get(value));
@@ -414,6 +501,10 @@ export class GhostSelect {
     if (!text) return null;
     const existing = [...this.items.values()].find(i => fold(i.label) === fold(text));
     if (existing) { this.select(existing.value); return existing; }
+    const ev = this.before('creating', { text });   // listeners can cancel, or change ev.text
+    if (!ev) return null;
+    text = String(ev.text ?? '').trim();
+    if (!text) return null;
     let raw = typeof o.create === 'function' ? await o.create(text, { select: this }) : { value: text, label: text };
     const item = toOption(raw, null);
     if (!item) return null;
@@ -434,7 +525,7 @@ export class GhostSelect {
       this.select(value);
     }
     if (this.input) { this.input.value = ''; this.sizeInput(); }
-    if (this.options.closeOnSelect) { this.close(); this.focusEl.focus(); return; }
+    if (this.options.closeOnSelect) { this.close('select'); this.focusEl.focus(); return; }
     if (this.query) this.setQuery('');
     else this.renderList();
   }
@@ -702,11 +793,15 @@ export class GhostSelect {
       if (!item) continue;
       if (o.hideSelected && o.multiple && this.selected.includes(value)) continue;
       if (words.length && !this.isRemote()) {
-        const hay = o.searchFields.map(f => item[f] ?? item.data?.[f] ?? '').map(fold).join(' ');
-        if (!words.every(w => hay.includes(w))) continue;
+        if (o.match) { if (!o.match(item, this.query.trim(), { fold })) continue; }
+        else {
+          const hay = o.searchFields.map(f => item[f] ?? item.data?.[f] ?? '').map(fold).join(' ');
+          if (!words.every(w => hay.includes(w))) continue;
+        }
       }
       out.push(value);
     }
+    if (o.sort) return (o.sort(out.map(v => this.items.get(v)), this.query.trim()) || []).map(i => i.value).filter(v => this.items.has(v));
     return out;
   }
 
@@ -793,7 +888,10 @@ export class GhostSelect {
 
   setActive(i, scroll = true) {
     this.optionEl(this.active)?.classList.remove('gs-active');
+    const changed = i !== this.active;
     this.active = i;
+    const hv = this.visible[i];
+    if (changed && this.isOpen && hv != null) this.emit('highlight', hv === '\u0000create' ? { create: this.query.trim() } : this.items.get(hv));
     const el = this.optionEl(i);
     const owner = this.search || this.focusEl;
     if (el) {
@@ -838,6 +936,7 @@ export class GhostSelect {
     const controller = new AbortController();
     r.controller = controller;
     r.loading = true; r.error = false;
+    this.emit('loading', { query, page });
     if (page > 1 && this.isOpen) this.renderList();
     try {
       let result;
@@ -865,6 +964,24 @@ export class GhostSelect {
     }
   }
 
+  /** Remote: forgets cached results and loads the current search again. */
+  reload() {
+    this.remote.cache.clear();
+    this.remote.results = null;
+    if (this.isOpen) this.setQuery(this.query);
+    return this;
+  }
+
+  /** Opens the list and searches for the text. */
+  searchFor(text = '') {
+    this.open();
+    const t = String(text);
+    if (this.searchOn()) this.search.value = t;
+    else if (this.input) { this.input.value = t; this.sizeInput(); }
+    this.setQuery(t);
+    return this;
+  }
+
   applyRemote(query, items, page, more) {
     const r = this.remote;
     if (query !== this.query.trim()) return;   // an older response
@@ -878,20 +995,31 @@ export class GhostSelect {
   /* ================= open, close, keyboard ================= */
 
   open() {
-    if (this.isOpen || this.isDisabled) return;
+    if (this.isOpen || this.isDisabled) return this;
+    if (!this.before('opening')) return this;
     this.isOpen = true;
+    if (this.searchWrap) this.searchWrap.hidden = !this.searchOn();
     this.wrap.classList.add('gs-open');
     this.focusEl.setAttribute('aria-expanded', 'true');
     if (supportsPopover) { try { this.dropdown.showPopover(); } catch { /* already open */ } } else this.dropdown.hidden = false;
     if (this.isRemote() && (this.remote.results == null || this.query !== (this.remote.query ?? ''))) this.setQuery(this.query);
     this.renderList();
     this.position();
-    if (this.search) { this.search.value = this.query; this.search.focus({ preventScroll: true }); }
+    if (this.searchOn()) { this.search.value = this.query; this.search.focus({ preventScroll: true }); }
     this.emit('open', this);
+    return this;
   }
 
-  close() {
-    if (!this.isOpen) return;
+  /** Closes the list. reason: 'select', 'escape', 'tab', 'outside', 'toggle' or 'api'. */
+  close(reason = 'api') {
+    if (!this.isOpen) return this;
+    const forced = reason === 'destroy' || reason === 'disable';
+    if (!forced && !this.before('closing', { reason })) return this;
+    const o = this.options;
+    if (o.selectOnClose && !o.multiple && (reason === 'tab' || reason === 'outside')) {
+      const v = this.visible[this.active];
+      if (v != null && v !== '\u0000create' && this.optionEl(this.active)?.getAttribute('aria-disabled') !== 'true') this.select(v);
+    }
     this.isOpen = false;
     this.wrap.classList.remove('gs-open', 'gs-above');
     this.focusEl.setAttribute('aria-expanded', 'false');
@@ -901,9 +1029,10 @@ export class GhostSelect {
     if (this.query) { this.query = ''; if (this.search) this.search.value = ''; if (this.input) { this.input.value = ''; this.sizeInput(); } }
     this.active = -1;
     this.emit('close', this);
+    return this;
   }
 
-  toggle() { this.isOpen ? this.close() : this.open(); }
+  toggle() { return this.isOpen ? this.close('toggle') : this.open(); }
 
   /** Places the dropdown under the control, or above it when there is more room there. */
   position() {
@@ -941,8 +1070,8 @@ export class GhostSelect {
     if (!this.isOpen) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key) && !(key === ' ' && e.target === this.input)) { e.preventDefault(); this.open(); return; }
       if (key === 'Backspace' && this.input && !this.input.value && this.selected.length) { this.deselect(this.selected[this.selected.length - 1]); return; }
-      if (key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && this.search) { this.open(); this.search.value = key; this.setQuery(key); e.preventDefault(); return; }
-      if (key.length === 1 && !o.searchable && !e.ctrlKey && !e.metaKey) { this.typeAhead(key); return; }
+      if (key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && this.searchOn()) { this.open(); this.search.value = key; this.setQuery(key); e.preventDefault(); return; }
+      if (key.length === 1 && !this.input && !this.searchOn() && !e.ctrlKey && !e.metaKey) { this.typeAhead(key); return; }
       if ((key === 'Delete' || key === 'Backspace') && !this.input && o.clearable && this.selected.length) { this.clear(); return; }
       return;
     }
@@ -961,13 +1090,13 @@ export class GhostSelect {
         else if (o.create && this.query.trim()) this.choose({ create: this.query.trim() });
         break;
       }
-      case 'Escape': e.preventDefault(); e.stopPropagation(); this.close(); this.focusEl.focus(); break;   // stopPropagation: don't close the modal too
-      case 'Tab': this.close(); break;
+      case 'Escape': e.preventDefault(); e.stopPropagation(); this.close('escape'); this.focusEl.focus(); break;   // stopPropagation: don't close the modal too
+      case 'Tab': this.close('tab'); break;
       case 'Backspace':
         if (this.input && !this.input.value && this.selected.length) this.deselect(this.selected[this.selected.length - 1]);
         break;
       default:
-        if (key.length === 1 && !o.searchable && !e.ctrlKey && !e.metaKey) this.typeAhead(key);
+        if (key.length === 1 && !this.input && !this.searchOn() && !e.ctrlKey && !e.metaKey) this.typeAhead(key);
     }
   }
 
@@ -986,7 +1115,7 @@ export class GhostSelect {
   get isDisabled() { return this.wrap.classList.contains('gs-disabled'); }
 
   disable() {
-    this.close();
+    this.close('disable');
     this.wrap.classList.add('gs-disabled');
     this.focusEl.setAttribute('aria-disabled', 'true');
     if (this.input) this.input.disabled = true; else this.control.tabIndex = -1;
@@ -1006,16 +1135,66 @@ export class GhostSelect {
 
   focus() { this.focusEl.focus(); return this; }
   setTheme(theme) { this.options.theme = theme; this.wrap.dataset.gsTheme = theme; return this; }
+  setPlaceholder(text) { this.options.placeholder = text; this.renderValue(); return this; }
 
   /** Re-reads the native <select> after you change its options in HTML. */
   refresh() { if (this.native) { this.readNative(); this.renderValue(); if (this.isOpen) this.renderList(); } return this; }
 
-  on(ev, fn) { (this.listeners[ev] ||= []).push(fn); return this; }
-  off(ev, fn) { this.listeners[ev] = (this.listeners[ev] || []).filter(f => f !== fn); return this; }
-  emit(ev, payload) { for (const fn of this.listeners[ev] || []) { try { fn(payload, this); } catch (e) { console.error(e); } } }
+  /* ================= events ================= */
+
+  /** Listens to one event, several ('select deselect'), or all of them ('*', called with the name first). */
+  on(ev, fn) {
+    for (const name of String(ev).split(/\s+/).filter(Boolean)) (this.listeners[name] ||= []).push(fn);
+    return this;
+  }
+
+  once(ev, fn) {
+    const one = (...args) => { this.off(ev, one); return fn(...args); };
+    one.original = fn;
+    return this.on(ev, one);
+  }
+
+  /** Stops listening. Without a function, removes every listener for the event. */
+  off(ev, fn) {
+    for (const name of String(ev).split(/\s+/).filter(Boolean)) {
+      this.listeners[name] = fn ? (this.listeners[name] || []).filter(f => f !== fn && f.original !== fn) : [];
+    }
+    return this;
+  }
+
+  /**
+   * Calls the listeners, then fires a DOM event named gs:<event> on the <select> (bubbling, with the
+   * payload in event.detail), so addEventListener, jQuery and Alpine can listen too.
+   * Returns false when a cancelable event was cancelled.
+   */
+  emit(ev, payload, cancelable = false) {
+    let ok = true;
+    for (const fn of [...(this.listeners[ev] || [])]) {
+      try { if (fn(payload, this) === false && cancelable) ok = false; } catch (e) { console.error(e); }
+    }
+    for (const fn of [...(this.listeners['*'] || [])]) {
+      try { fn(ev, payload, this); } catch (e) { console.error(e); }
+    }
+    const target = this.native || this.wrap;
+    if (target && typeof CustomEvent !== 'undefined') {
+      if (!target.dispatchEvent(new CustomEvent(`gs:${ev}`, { bubbles: true, cancelable, detail: payload }))) ok = false;
+    }
+    if (cancelable && payload?.defaultPrevented) ok = false;
+    return ok;
+  }
+
+  /**
+   * A cancelable event fired before something happens (opening, closing, selecting, deselecting,
+   * clearing, creating). Call event.preventDefault() or return false to stop it.
+   * Returns the event when allowed, or null.
+   */
+  before(type, detail = {}) {
+    const ev = { type, ...detail, select: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    return this.emit(type, ev, true) ? ev : null;
+  }
 
   destroy() {
-    this.close();
+    this.close('destroy');
     this.hideTip();
     document.removeEventListener('pointerdown', this._onDoc, true);
     window.removeEventListener('resize', this._onResize);

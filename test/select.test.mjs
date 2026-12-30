@@ -491,3 +491,231 @@ test('Arabic, right to left, disable and destroy', async () => {
   assert.deepEqual(r, { dir: 'rtl', empty: 'لا توجد نتائج', placeholder: 'اختر…', disabledOpen: false, restored: { visible: true, wrapper: false, instance: false } });
   await p.close();
 });
+
+test('events: cancel before they happen, from code or from DOM listeners', async () => {
+  const p = await open();
+  const r = await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const make = (o = {}) => { const s = new GS(Object.assign(document.createElement('select'), { multiple: !!o.multiple }), { options: ['a', 'b', 'c'], ...o }); box.append(s.wrap); return s; };
+    const out = {};
+    // selecting: return false or preventDefault()
+    const s = make({ multiple: true });
+    s.on('selecting', e => (e.value === 'b' ? false : undefined));
+    s.native.addEventListener('gs:selecting', e => { if (e.detail.value === 'c') e.preventDefault(); });
+    out.select = [s.select('a'), s.select('b'), s.select('c'), s.getValue()];
+    // deselecting and clearing
+    s.on('deselecting', e => e.preventDefault());
+    out.deselect = [s.deselect('a'), s.getValue()];
+    s.off('deselecting');
+    s.once('clearing', e => e.preventDefault());
+    s.clear();
+    out.clearBlocked = s.getValue();
+    const cleared = [];
+    s.on('clear', removed => cleared.push(...removed.map(o => o.value)));
+    s.clear();
+    out.cleared = [s.getValue(), cleared];
+    // opening and closing
+    const o2 = make();
+    o2.on('opening', () => false);
+    o2.open();
+    out.openBlocked = o2.isOpen;
+    o2.off('opening');
+    const reasons = [];
+    o2.on('closing', e => { reasons.push(e.reason); if (e.reason === 'api') e.preventDefault(); });
+    o2.open().close();
+    out.closeBlocked = o2.isOpen;
+    o2.close('escape');
+    out.closed = [o2.isOpen, reasons];
+    // creating: change the text, or cancel
+    const t = make({ multiple: true, create: true });
+    t.on('creating', e => { if (e.text === 'no') e.preventDefault(); else e.text = e.text.toUpperCase(); });
+    await t.createOption('vue');
+    await t.createOption('no');
+    out.created = t.getValue();
+    return out;
+  });
+  assert.deepEqual(r.select, [true, false, false, ['a']]);
+  assert.deepEqual(r.deselect, [false, ['a']]);
+  assert.deepEqual(r.clearBlocked, ['a']);
+  assert.deepEqual(r.cleared, [[], ['a']]);
+  assert.equal(r.openBlocked, false);
+  assert.equal(r.closeBlocked, true);
+  assert.deepEqual(r.closed, [false, ['api', 'escape']]);
+  assert.deepEqual(r.created, ['VUE']);
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});
+
+test('events: DOM events bubble with details; once, several names, all events, off', async () => {
+  const p = await open();
+  const r = await p.evaluate(() => {
+    const box = document.getElementById('spare');
+    const seen = [];
+    document.addEventListener('gs:select', e => seen.push(['dom', e.detail.value, e.target.tagName]));
+    const s = new GS(Object.assign(document.createElement('select'), { multiple: true }), { options: ['a', 'b', 'c', 'd'], max: 3 });
+    box.append(s.wrap);
+    const all = [];
+    s.on('*', name => all.push(name));
+    let onceCount = 0;
+    s.once('select', () => { onceCount++; });
+    const both = [];
+    const fn = (opt, inst) => both.push(`${opt.value}:${inst === s}`);
+    s.on('select deselect', fn);
+    s.select('a');
+    s.select('b');
+    s.deselect('a');
+    s.off('select deselect', fn);
+    s.select('c');
+    const limits = [];
+    s.on('limit', e => limits.push(e.max));
+    s.select('a'); s.select('d');
+    return { seen, onceCount, both, all: [...new Set(all)].sort(), limits };
+  });
+  assert.deepEqual(r.seen, [['dom', 'a', 'SELECT'], ['dom', 'b', 'SELECT'], ['dom', 'c', 'SELECT'], ['dom', 'a', 'SELECT']]);
+  assert.equal(r.onceCount, 1);
+  assert.deepEqual(r.both, ['a:true', 'b:true', 'a:true']);
+  assert.deepEqual(r.all, ['change', 'deselect', 'deselecting', 'limit', 'select', 'selecting']);
+  assert.deepEqual(r.limits, [3]);
+  await p.close();
+});
+
+test('events: focus, blur, open, close, highlight, search and loading', async () => {
+  const p = await open();
+  await p.evaluate(() => {
+    window.log = [];
+    const s = window.ev = GS.get('#city');
+    for (const name of ['focus', 'blur', 'open', 'close', 'highlight', 'search']) s.on(name, x => window.log.push([name, name === 'highlight' ? x.value : name === 'search' ? x : '']));
+  });
+  await p.click('#city + .gs .gs-control, .gs:has(#city) .gs-control');
+  await p.keyboard.type('sh');
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Escape');
+  await p.click('#spare', { position: { x: 2, y: 2 } }).catch(() => p.mouse.click(2, 2));
+  await p.mouse.click(2, 2);
+  const log = await p.evaluate(() => window.log);
+  const names = log.map(x => x[0]);
+  assert.equal(names[0], 'focus');
+  assert.ok(names.includes('open') && names.includes('close') && names.at(-1) === 'blur', names.join(','));
+  assert.deepEqual(log.filter(x => x[0] === 'search').map(x => x[1]), ['s', 'sh']);
+  assert.ok(log.some(x => x[0] === 'highlight' && x[1] === 'shj'), 'highlight reports the active option');
+  await p.close();
+});
+
+test('methods: selectAll, deselectAll, getText, isSelected, updateOption, searchFor, reload', async () => {
+  const p = await open();
+  const r = await p.evaluate(async () => {
+    const box = document.getElementById('spare');
+    const s = new GS(Object.assign(document.createElement('select'), { multiple: true }),
+      { options: [{ value: 'a', label: 'Apple' }, { value: 'b', label: 'Banana', disabled: true }, { value: 'c', label: 'Cherry' }, { value: 'd', label: 'Date' }] });
+    box.append(s.wrap);
+    const out = {};
+    const changes = [];
+    s.on('change', v => changes.push(v));
+    s.selectAll();
+    out.all = [s.getValue(), changes.length];
+    out.text = s.getText();
+    out.has = [s.isSelected('c'), s.isSelected('b')];
+    s.deselectAll();
+    // only what the search shows
+    s.searchFor('e');
+    out.searched = [s.isOpen, s.query];
+    s.selectAll({ visible: true });
+    out.visible = s.getValue();
+    s.close();
+    // change options in place, and the native select follows
+    s.updateOption('a', { label: 'Green apple' });
+    s.disableOption('c');
+    s.enableOption('b');
+    out.options = s.getOptions().map(o => `${o.value}:${o.label}:${o.disabled}`);
+    out.native = [...s.native.options].map(o => `${o.value}:${o.textContent}:${o.disabled}`);
+    out.chip = [...s.values.querySelectorAll('.gs-chip')].map(c => c.textContent);
+    const single = new GS(document.createElement('select'), { options: ['x', 'y'] });
+    box.append(single.wrap);
+    single.setValue('y');
+    out.singleText = single.getText();
+    single.setValue('');
+    single.setPlaceholder('Pick one');
+    out.placeholder = single.wrap.querySelector('.gs-placeholder').textContent;
+    // reload forgets the cache
+    let calls = 0;
+    const remote = new GS(document.createElement('select'), { load: async q => { calls++; return [{ value: `${q}${calls}`, label: `Result ${calls}` }]; }, debounce: 0 });
+    box.append(remote.wrap);
+    const loads = [];
+    remote.on('loading', e => loads.push(e.page));
+    remote.open();
+    await new Promise(r => setTimeout(r, 30));
+    remote.close(); remote.open();
+    await new Promise(r => setTimeout(r, 30));
+    const before = calls;
+    remote.reload();
+    await new Promise(r => setTimeout(r, 30));
+    out.reload = [before, calls, loads];
+    return out;
+  });
+  assert.deepEqual(r.all, [['a', 'c', 'd'], 1]);
+  assert.deepEqual(r.text, ['Apple', 'Cherry', 'Date']);
+  assert.deepEqual(r.has, [true, false]);
+  assert.deepEqual(r.searched, [true, 'e']);
+  assert.deepEqual(r.visible, ['a', 'c', 'd'], 'Apple, Cherry and Date contain an e; Banana is disabled');
+  assert.deepEqual(r.options, ['a:Green apple:false', 'b:Banana:false', 'c:Cherry:true', 'd:Date:false']);
+  assert.deepEqual(r.native.filter(x => /^[ac]:/.test(x)), ['a:Green apple:false', 'c:Cherry:true'], 'the native select follows');
+  assert.ok(r.chip.some(t => t.includes('Green apple')), 'chips show the new label');
+  assert.equal(r.singleText, 'y');
+  assert.equal(r.placeholder, 'Pick one');
+  assert.deepEqual(r.reload, [1, 2, [1, 1]], 'cached once, loaded again after reload(), with a loading event each time');
+  await p.close();
+});
+
+test('options: hide search for short lists, longest search, your own match and sort, pick on close, width and classes', async () => {
+  const p = await open();
+  const r = await p.evaluate(() => {
+    const box = document.getElementById('spare');
+    const out = {};
+    const short = new GS(document.createElement('select'), { options: ['Red', 'Green', 'Blue'], minOptionsForSearch: 5, width: '220px', className: 'my-field', dropdownClass: 'my-list' });
+    box.append(short.wrap);
+    short.open();
+    out.short = [short.searchWrap.hidden, document.activeElement === short.search, short.wrap.style.width, short.wrap.classList.contains('my-field'), short.dropdown.classList.contains('my-list')];
+    short.close();
+    const long = new GS(document.createElement('select'), { options: ['1', '2', '3', '4', '5', '6'], minOptionsForSearch: 5, maxQueryLength: 4 });
+    box.append(long.wrap);
+    long.open();
+    out.long = [long.searchWrap.hidden, long.search.maxLength];
+    long.close();
+    // starts-with matching, sorted by label length
+    const m = new GS(document.createElement('select'), {
+      options: ['Abu Dhabi', 'Dubai', 'Al Ain', 'Ajman'],
+      match: (o, q, { fold }) => fold(o.label).startsWith(fold(q)),
+      sort: (list) => [...list].sort((a, b) => a.label.length - b.label.length),
+    });
+    box.append(m.wrap);
+    m.searchFor('a');
+    out.match = m.visible.map(v => m.getOption(v).label);
+    m.close();
+    return out;
+  });
+  assert.deepEqual(r.short, [true, false, '220px', true, true]);
+  assert.deepEqual(r.long, [false, 4]);
+  assert.deepEqual(r.match, ['Ajman', 'Al Ain', 'Abu Dhabi']);
+  // selectOnClose: Tab picks the highlighted option
+  await p.evaluate(() => {
+    const s = new GS(document.createElement('select'), { options: ['One', 'Two', 'Three'], selectOnClose: true });
+    document.getElementById('spare').append(s.wrap);
+    window.soc = s;
+  });
+  await p.evaluate(() => window.soc.focus());
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Tab');
+  assert.equal(await p.evaluate(() => window.soc.getValue()), 'Two');
+  await p.evaluate(() => window.soc.focus());
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.evaluate(() => window.soc.getValue()), 'Two', 'Escape picks nothing');
+  // typing jumps to a match when the search box is hidden
+  await p.evaluate(() => { const s = window.ta = new GS(document.createElement('select'), { options: ['Red', 'Green', 'Blue'], minOptionsForSearch: 10 }); document.getElementById('spare').append(s.wrap); s.focus(); });
+  await p.keyboard.type('bl');
+  assert.equal(await p.evaluate(() => window.ta.getValue()), 'Blue');
+  assert.deepEqual(p.errors, []);
+  await p.close();
+});

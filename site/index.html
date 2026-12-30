@@ -15,7 +15,7 @@
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/"><span class="ghost" aria-hidden="true"></span>ghostSelect</a>
-    <nav aria-label="Main"><a href="#playground">Playground</a><a href="#install" class="nav-extra">Install</a><a href="#options" class="nav-extra">Options</a><a href="https://github.com/White-GH05T/ghost-select">GitHub</a></nav>
+    <nav aria-label="Main"><a href="#playground">Playground</a><a href="#api" class="nav-extra">Methods</a><a href="#install" class="nav-extra">Install</a><a href="#options" class="nav-extra">Options</a><a href="https://github.com/White-GH05T/ghost-select">GitHub</a></nav>
   </header>
   <main>
     <section class="hero">
@@ -74,6 +74,8 @@
             <label class="switch" data-needs="multiple"><input type="checkbox" name="multiline"><span>Let chips wrap onto more lines</span></label>
             <label class="switch" data-needs="multiple"><input type="checkbox" name="hideSelected"><span>Hide chosen options in the list</span></label>
             <label class="switch"><input type="checkbox" name="create"><span>Let people add their own</span></label>
+            <label class="switch"><input type="checkbox" name="blockRemove"><span>Stop removals with an event</span></label>
+            <label class="switch" data-needs="single"><input type="checkbox" name="selectOnClose"><span>Tab or a click outside picks the highlighted option</span></label>
             <div class="field"><span>Close after choosing</span>
               <div class="seg"><label><input type="radio" name="closeOnSelect" value="" checked><span>Default</span></label><label><input type="radio" name="closeOnSelect" value="true"><span>Yes</span></label><label><input type="radio" name="closeOnSelect" value="false"><span>No</span></label></div></div>
             <div class="field"><span>Clear button</span>
@@ -82,6 +84,7 @@
           <fieldset>
             <legend>Search</legend>
             <label class="switch"><input type="checkbox" name="searchable" checked><span>Searchable</span></label>
+            <label class="field" data-needs="single"><span>Hide search for lists under</span><input type="number" name="minOptionsForSearch" min="0" max="50" value="0"></label>
             <label class="field" data-needs="api"><span>Letters before searching</span><input type="number" name="minQueryLength" min="0" max="5" value="0"></label>
             <label class="field" data-needs="api"><span>Wait after typing (ms)</span><input type="number" name="debounce" min="0" max="2000" step="50" value="250"></label>
             <label class="switch" data-needs="api"><input type="checkbox" name="preload"><span>Load results before typing</span></label>
@@ -103,6 +106,39 @@
           </fieldset>
           <button type="reset" class="btn">Reset all options</button>
         </form>
+      </div>
+    </section>
+
+    <section id="api" aria-labelledby="api-title">
+      <h2 id="api-title">Methods and events</h2>
+      <p class="intro">Call any method on a live select and see what it returns and which events fire. Turn on a stop switch to cancel that event before it happens.</p>
+      <div class="api">
+        <div class="pg-stage api-stage" data-stage="light">
+          <label class="pg-label" for="api-select">Emirates</label>
+          <select id="api-select" name="emirates[]" multiple></select>
+          <div class="api-arg">
+            <label for="api-arg">Argument</label>
+            <input id="api-arg" type="text" value="shj" autocomplete="off" spellcheck="false">
+          </div>
+          <p class="api-values" id="api-values"></p>
+        </div>
+
+        <div class="api-methods" id="api-methods" aria-label="Methods"></div>
+
+        <div class="pg-box api-console">
+          <div class="api-head"><h3>Console</h3><button type="button" class="btn btn-small" id="api-console-clear">Clear</button></div>
+          <ol class="api-log" id="api-console" aria-live="polite"></ol>
+        </div>
+
+        <div class="pg-box api-events">
+          <div class="api-head"><h3>Events</h3><button type="button" class="btn btn-small" id="api-events-clear">Clear</button></div>
+          <div class="api-stops">
+            <span>Stop</span>
+            <div class="chips" id="api-stops"></div>
+          </div>
+          <label class="switch api-noisy"><input type="checkbox" id="api-noisy"><span>Show highlight and search events</span></label>
+          <ol class="api-log" id="api-events"></ol>
+        </div>
       </div>
     </section>
 

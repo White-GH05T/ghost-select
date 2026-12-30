@@ -137,7 +137,7 @@ dialog.sheet .sheet-actions{display:flex;justify-content:flex-end;gap:8px;paddin
 .pg-log{list-style:none;margin:0;padding:0;font:12.5px/1.65 var(--mono);min-height:calc(1.65em * 7)}
 .pg-log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
 .pg-log li:first-child{color:var(--ink)}
-.pg-log b{display:inline-block;min-width:8ch;font-weight:650;color:var(--accent)}
+.pg-log b{display:inline-block;min-width:8ch;margin-inline-end:1ch;font-weight:650;color:var(--accent)}
 .pg-log:empty::before{content:"Use the select and its events show up here.";font-family:var(--sans);font-size:14px;color:var(--muted)}
 .pg-code .out{max-height:none}
 .pg-controls{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:24px;align-content:start}
@@ -155,3 +155,41 @@ dialog.sheet .sheet-actions{display:flex;justify-content:flex-end;gap:8px;paddin
 .pg-controls .is-off, .pg-controls .is-off *{cursor:not-allowed}
 .pg-controls > .btn{justify-self:start}
 .ico{width:12px;height:12px;border-radius:3px;background:currentColor;opacity:.4;display:inline-block}
+
+/* methods and events playground */
+.api{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-areas:"stage methods" "console events";gap:20px 24px;align-items:start}
+.api-stage{grid-area:stage}.api-methods{grid-area:methods}.api-console{grid-area:console}.api-events{grid-area:events}
+@media (max-width:960px){.api{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "methods" "console" "events"}}
+.api-stage{min-height:0;padding:30px clamp(18px,4vw,40px) 24px}
+.api-arg{display:grid;gap:6px;margin-top:18px;max-width:320px}
+.api-arg label{font-weight:650;font-size:14px}
+.api-arg input{font:500 14px var(--mono);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.api-values{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:13px;color:var(--muted)}
+.api-values button{font:500 12.5px var(--mono);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 7px;cursor:pointer}
+.api-values button:hover{border-color:var(--accent)}
+.api-methods{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px}
+.api-group h3{margin:0 0 8px;font-size:14px}
+.api-btns{display:flex;flex-wrap:wrap;gap:6px}
+.api-btns button{font:500 12.5px var(--mono);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 9px;cursor:pointer;text-align:start}
+.api-btns button:hover{border-color:var(--accent);color:var(--accent)}
+.api-btns button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.api-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.api-head h3{margin:0}
+.btn-small{padding:4px 10px;font-size:12px}
+.api-log{list-style:none;margin:0;padding:0;font:12.5px/1.55 var(--mono);max-height:300px;overflow:auto;min-height:140px}
+.api-log li{padding:5px 0;border-bottom:1px solid var(--line);word-break:break-word}
+.api-log li:last-child{border-bottom:0}
+.api-log .call{color:var(--ink)}
+.api-log .ret{color:var(--muted)}
+.api-log .ret::before{content:"← "}
+.api-log .call::before{content:"> ";color:var(--accent)}
+.api-log .err{color:#c0392b}
+.api-log b{font-weight:650;color:var(--accent);margin-inline-end:1ch}
+.api-log .stopped b{color:#c0392b}
+.api-log .stopped::after{content:" (stopped)";color:#c0392b}
+.api-log .dom b{color:#0e7c86}
+#api-console:empty::before{content:"Click a method to call it.";font-family:var(--sans);font-size:14px;color:var(--muted)}
+#api-events:empty::before{content:"Events show up here as they fire.";font-family:var(--sans);font-size:14px;color:var(--muted)}
+.api-stops{display:flex;gap:10px;align-items:flex-start;margin-bottom:6px;font-size:13px;font-weight:600}
+.api-stops > span{padding-top:6px}
+.api-noisy{margin:4px 0 8px;font-size:13px}

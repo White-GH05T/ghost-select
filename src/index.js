@@ -2,7 +2,7 @@
 import { GhostSelect, DEFAULTS, CSS } from './select.js';
 import { LANGS } from './i18n.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 export function createSelect(target, options) { return new GhostSelect(target, options); }
 
@@ -13,7 +13,8 @@ const bool = v => v != null && v !== 'false';
  * Turns every element with data-ghost-select into a select. Options come from the attribute's JSON value
  * and data-* attributes: data-placeholder, data-theme, data-size, data-lang, data-dir, data-search="false",
  * data-clearable, data-max, data-max-chips, data-multiline, data-create, data-url, data-min-query-length, data-preload,
- * data-hide-selected, data-max-height.
+ * data-hide-selected, data-max-height, data-min-options-for-search, data-max-query-length, data-select-on-close,
+ * data-close-on-select, data-width, data-dropdown-class.
  */
 export function autoInit(selector = '[data-ghost-select]', base = {}) {
   return [...document.querySelectorAll(selector)].filter(el => !el.ghostSelect).map(el => {
@@ -35,6 +36,12 @@ export function autoInit(selector = '[data-ghost-select]', base = {}) {
     if (d.preload != null) o.preload = bool(d.preload);
     if (d.hideSelected != null) o.hideSelected = bool(d.hideSelected);
     if (d.maxHeight) o.maxHeight = +d.maxHeight;
+    if (d.minOptionsForSearch) o.minOptionsForSearch = +d.minOptionsForSearch;
+    if (d.maxQueryLength) o.maxQueryLength = +d.maxQueryLength;
+    if (d.selectOnClose != null) o.selectOnClose = bool(d.selectOnClose);
+    if (d.closeOnSelect != null) o.closeOnSelect = bool(d.closeOnSelect);
+    if (d.width) o.width = d.width;
+    if (d.dropdownClass) o.dropdownClass = d.dropdownClass;
     return new GhostSelect(el, o);
   });
 }

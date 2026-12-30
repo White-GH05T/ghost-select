@@ -79,6 +79,7 @@ function readState() {
     source, template: on('template') && SOURCES[source].template,
     multiple: on('multiple'), max: num('max'), maxChips: num('maxChips'), multiline: on('multiline'), hideSelected: on('hideSelected'),
     create: on('create'), closeOnSelect: tri('closeOnSelect'), clearable: tri('clearable'),
+    blockRemove: on('blockRemove'), selectOnClose: on('selectOnClose'), minOptionsForSearch: num('minOptionsForSearch') ?? 0,
     searchable: on('searchable'), minQueryLength: num('minQueryLength') ?? 0, debounce: num('debounce') ?? 250, preload: on('preload'),
     required: on('required'), disabled: on('disabled'), placeholder: (f.get('placeholder') || '').trim(),
     theme: f.get('theme'), size: f.get('size'), lang: f.get('lang'), maxHeight: num('maxHeight') ?? 280,
@@ -102,6 +103,8 @@ function toOptions(s) {
   if (s.closeOnSelect !== null) o.closeOnSelect = s.closeOnSelect;
   if (s.clearable !== null) o.clearable = s.clearable;
   if (!s.searchable) o.searchable = false;
+  if (!s.multiple && s.selectOnClose) o.selectOnClose = true;
+  if (!s.multiple && s.minOptionsForSearch) o.minOptionsForSearch = s.minOptionsForSearch;
   if (s.source === 'api') {
     if (s.minQueryLength) o.minQueryLength = s.minQueryLength;
     if (s.debounce !== 250) o.debounce = s.debounce;
@@ -164,6 +167,14 @@ function build() {
   inst.on('search', q => logEvent('search', `“${q}”`));
   inst.on('load', e => logEvent('load', `page ${e.page}, ${e.options.length} results${e.more ? ', more to load' : ''}`));
   inst.on('error', e => logEvent('error', e.message));
+  inst.on('limit', e => logEvent('limit', `max ${e.max}`));
+  inst.on('focus', () => logEvent('focus'));
+  inst.on('blur', () => logEvent('blur'));
+  if (s.blockRemove) {
+    // a cancelable event: stop the removal before it happens
+    inst.on('deselecting', e => { e.preventDefault(); logEvent('deselecting', `${e.option.label}: stopped`); result.textContent = `A deselecting listener stopped “${e.option.label}” from being removed.`; });
+    inst.on('clearing', e => { e.preventDefault(); logEvent('clearing', 'stopped'); result.textContent = 'A clearing listener stopped the clear button.'; });
+  }
 
   stage.dataset.stage = s.theme;
   stage.dir = s.lang === 'ar' ? 'rtl' : 'ltr';
@@ -171,7 +182,7 @@ function build() {
   addBtn.title = s.source === 'api' ? 'API results come from the server' : '';
   document.getElementById('pg-source-note').textContent = src.note;
   // dim the options that don't apply right now
-  const applies = { multiple: s.multiple, api: s.source === 'api', template: src.template };
+  const applies = { multiple: s.multiple, single: !s.multiple, api: s.source === 'api', template: src.template };
   for (const el of opts.querySelectorAll('[data-needs]')) {
     const ok = applies[el.dataset.needs];
     el.classList.toggle('is-off', !ok);
@@ -194,7 +205,7 @@ function jsCode(s) {
     if (s.template) L.push('map: p => ({ value: p.id, label: p.name, data: p }),');
   }
   const o = toOptions(s);
-  for (const k of ['max', 'maxChips', 'multiline', 'hideSelected', 'create', 'closeOnSelect', 'clearable', 'searchable', 'minQueryLength', 'debounce', 'preload', 'placeholder', 'theme', 'size', 'lang', 'maxHeight']) {
+  for (const k of ['max', 'maxChips', 'multiline', 'hideSelected', 'create', 'closeOnSelect', 'clearable', 'searchable', 'minOptionsForSearch', 'selectOnClose', 'minQueryLength', 'debounce', 'preload', 'placeholder', 'theme', 'size', 'lang', 'maxHeight']) {
     if (k in o) L.push(`${k}: ${JSON.stringify(o[k]).replace(/"/g, "'")},`);
   }
   if (s.template && s.source === 'team') {
@@ -216,7 +227,10 @@ const select = new GhostSelect('#${src.id}', {
 ${L.map(l => `  ${l}`).join('\n')}
 });
 
-select.on('change', value => console.log(value));`;
+select.on('change', value => console.log(value));${s.blockRemove ? `
+select.on('deselecting', event => {
+  if (!confirm(\`Remove \${event.option.label}?\`)) event.preventDefault();
+});` : ''}`;
 }
 
 function htmlCode(s) {
@@ -235,9 +249,9 @@ function htmlCode(s) {
   if (s.source === 'team') json.searchFields = ['label', 'role'];
   attr.push(Object.keys(json).length ? `data-ghost-select='${JSON.stringify(json)}'` : 'data-ghost-select');
   if (s.source === 'api') attr.push('data-url="/api/products?q={query}&page={page}"');
-  const map = { placeholder: 'placeholder', theme: 'theme', size: 'size', lang: 'lang', max: 'max', maxChips: 'max-chips', minQueryLength: 'min-query-length', maxHeight: 'max-height' };
+  const map = { placeholder: 'placeholder', theme: 'theme', size: 'size', lang: 'lang', max: 'max', maxChips: 'max-chips', minQueryLength: 'min-query-length', maxHeight: 'max-height', minOptionsForSearch: 'min-options-for-search' };
   for (const [k, a] of Object.entries(map)) if (k in o) attr.push(`data-${a}="${String(o[k]).replace(/"/g, '&quot;')}"`);
-  const flags = { multiline: 'multiline', create: 'create', preload: 'preload', hideSelected: 'hide-selected' };
+  const flags = { multiline: 'multiline', create: 'create', preload: 'preload', hideSelected: 'hide-selected', selectOnClose: 'select-on-close' };
   for (const [k, a] of Object.entries(flags)) if (o[k]) attr.push(`data-${a}`);
   if ('searchable' in o) attr.push('data-search="false"');
   if ('clearable' in o) attr.push(`data-clearable="${o.clearable}"`);
@@ -277,7 +291,13 @@ function htmlCode(s) {
 ${note ? `${note.trim()}\n` : ''}
 ${open}
 ${body}
-</select>`;
+</select>${s.blockRemove ? `
+
+<script>
+  document.querySelector('[name="${name}"]').addEventListener('gs:deselecting', e => {
+    if (!confirm(\`Remove \${e.detail.option.label}?\`)) e.preventDefault();
+  });
+</script>` : ''}`;
 }
 
 function renderCode(s = readState()) {
@@ -354,3 +374,145 @@ make('#priority', { searchable: false });
 const modal = document.getElementById('modal');
 document.getElementById('open-modal').addEventListener('click', () => modal.showModal());
 document.getElementById('close-modal').addEventListener('click', () => modal.close());
+
+/* ---------- methods and events playground ---------- */
+
+const EMIRATES = [['auh', 'Abu Dhabi'], ['dxb', 'Dubai'], ['shj', 'Sharjah'], ['ajm', 'Ajman'], ['uaq', 'Umm Al Quwain'], ['rak', 'Ras Al Khaimah'], ['fuj', 'Fujairah']]
+  .map(([value, label]) => ({ value, label }));
+const apiConsole = document.getElementById('api-console');
+const apiEvents = document.getElementById('api-events');
+const apiArg = document.getElementById('api-arg');
+const STOPPABLE = ['opening', 'closing', 'selecting', 'deselecting', 'clearing', 'creating'];
+const stops = new Set();
+let api = null;
+
+document.getElementById('api-stops').innerHTML = STOPPABLE.map(n => `<label><input type="checkbox" value="${n}"><span>${n}</span></label>`).join('');
+document.getElementById('api-stops').addEventListener('change', e => { if (e.target.checked) stops.add(e.target.value); else stops.delete(e.target.value); });
+
+const short = v => {
+  if (v === api && v) return 'select (the same select, so calls chain)';
+  if (v && typeof v === 'object' && 'label' in v && 'value' in v) return JSON.stringify({ value: v.value, label: v.label, ...(v.disabled ? { disabled: true } : {}) });
+  if (Array.isArray(v) && v.some(x => x && typeof x === 'object' && 'label' in x)) return JSON.stringify(v.map(x => x.label));
+  return v === undefined ? 'undefined' : JSON.stringify(v);
+};
+const quote = s => `'${String(s).replace(/'/g, "\\'")}'`;
+const argList = () => apiArg.value.split(',').map(x => x.trim()).filter(Boolean);
+const arg = () => apiArg.value.trim();
+
+function logLine(list, cls, html) {
+  const li = document.createElement('li');
+  li.className = cls;
+  li.innerHTML = html;
+  list.prepend(li);
+  while (list.children.length > 60) list.lastElementChild.remove();
+  return li;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+const summary = (name, p) => {
+  if (p && typeof p === 'object' && 'preventDefault' in p) {
+    const extra = p.reason ?? p.value ?? p.text ?? (p.options ? p.options.map(o => o.label).join(', ') : '');
+    return extra ? String(extra) : '';
+  }
+  if (name === 'change') return JSON.stringify(p);
+  if (name === 'limit') return `max ${p.max}, tried ${p.option.label}`;
+  if (name === 'update') return `${p.length} options`;
+  if (name === 'search') return `“${p}”`;
+  if (name === 'highlight') return p.label ?? `create “${p.create}”`;
+  if (Array.isArray(p)) return p.map(o => o.label).join(', ') || '(none)';
+  if (p && typeof p === 'object' && 'label' in p) return p.label;
+  return '';
+};
+
+function makeApi() {
+  const sel = document.getElementById('api-select');
+  api = new GhostSelect(sel, { options: EMIRATES, multiple: true, max: 5, create: true, placeholder: 'Choose emirates' });
+  api.setValue(['dxb', 'auh'], { silent: true });
+  for (const name of STOPPABLE) api.on(name, e => { if (stops.has(name)) e.preventDefault(); });
+  api.on('*', (name, payload) => {
+    if (!document.getElementById('api-noisy').checked && (name === 'highlight' || name === 'search')) return;
+    const stopped = payload && typeof payload === 'object' && payload.defaultPrevented;
+    logLine(apiEvents, stopped ? 'stopped' : '', `<b>${esc(name)}</b>${esc(summary(name, payload))}`);
+  });
+  renderValues();
+}
+// the same events as DOM events, heard on the document
+document.addEventListener('gs:change', e => {
+  if (e.target.id === 'api-select') logLine(apiEvents, 'dom', `<b>gs:change</b>DOM event on &lt;select&gt;, detail ${esc(JSON.stringify(e.detail))}`);
+});
+
+function renderValues() {
+  const box = document.getElementById('api-values');
+  box.innerHTML = 'Values: ' + (api ? api.getOptions() : EMIRATES).map(o => `<button type="button" data-v="${esc(o.value)}" title="${esc(o.label)}">${esc(o.value)}</button>`).join('');
+}
+document.getElementById('api-values').addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]');
+  if (b) { apiArg.value = b.dataset.v; apiArg.focus(); }
+});
+
+const METHODS = [
+  ['Value', [
+    ['getValue()', s => s.getValue()],
+    ['getText()', s => s.getText()],
+    ['getSelected()', s => s.getSelected()],
+    ['isSelected(arg)', s => s.isSelected(arg())],
+    ['setValue([args])', s => s.setValue(argList()), () => `setValue([${argList().map(quote).join(', ')}])`],
+    ['select(arg)', s => s.select(arg())],
+    ['deselect(arg)', s => s.deselect(arg())],
+    ['selectAll()', s => s.selectAll()],
+    ['selectAll({ visible: true })', s => s.selectAll({ visible: true })],
+    ['deselectAll()', s => s.deselectAll()],
+    ['clear()', s => s.clear()],
+  ]],
+  ['Options', [
+    ['getOptions()', s => s.getOptions()],
+    ['getOption(arg)', s => s.getOption(arg())],
+    ['addOption({ value: arg, label })', s => s.addOption({ value: arg().toLowerCase().replace(/\s+/g, '-'), label: arg() }), () => `addOption({ value: ${quote(arg().toLowerCase().replace(/\s+/g, '-'))}, label: ${quote(arg())} })`],
+    ['createOption(arg)', s => s.createOption(arg())],
+    ['updateOption(arg, { label })', s => s.updateOption(arg(), { label: `${s.getOption(arg())?.label ?? arg()} ✓` }), () => `updateOption(${quote(arg())}, { label: ${quote(`${api.getOption(arg())?.label ?? arg()} ✓`)} })`],
+    ['disableOption(arg)', s => s.disableOption(arg())],
+    ['enableOption(arg)', s => s.enableOption(arg())],
+    ['removeOption(arg)', s => s.removeOption(arg())],
+  ]],
+  ['List', [
+    ['open()', s => s.open()],
+    ['close()', s => s.close()],
+    ['toggle()', s => s.toggle()],
+    ['searchFor(arg)', s => s.searchFor(arg())],
+    ['focus()', s => s.focus()],
+  ]],
+  ['State', [
+    ['disable()', s => s.disable()],
+    ['enable()', s => s.enable()],
+    ['setPlaceholder(arg)', s => s.setPlaceholder(arg())],
+    ['setTheme(arg)', s => s.setTheme(arg())],
+    ['isOpen', s => s.isOpen, () => 'isOpen'],
+    ['destroy()', s => { s.destroy(); api = null; return undefined; }],
+    ['new GhostSelect(…)', () => { if (!api) makeApi(); return 'created again'; }, () => "new GhostSelect('#api-select', { options, multiple: true, max: 5, create: true })"],
+  ]],
+];
+
+document.getElementById('api-methods').innerHTML = METHODS.map(([group, list], gi) => `<div class="api-group"><h3>${group}</h3><div class="api-btns">${
+  list.map(([label], i) => `<button type="button" data-m="${gi}.${i}">${esc(label)}</button>`).join('')}</div></div>`).join('');
+
+document.getElementById('api-methods').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-m]');
+  if (!b) return;
+  const [gi, i] = b.dataset.m.split('.').map(Number);
+  const [label, run, code] = METHODS[gi][1][i];
+  const call = code ? code() : label.replace(/\(arg\)|\(arg, /, m => (m === '(arg)' ? `(${quote(arg())})` : `(${quote(arg())}, `));
+  logLine(apiConsole, 'call', esc(`${label.startsWith('new ') ? '' : 'select.'}${call}`));
+  if (!api && !label.startsWith('new ')) { logLine(apiConsole, 'err', 'The select was destroyed. Click new GhostSelect(…) to create it again.'); return; }
+  try {
+    let out = run(api);
+    if (out instanceof Promise) out = await out;
+    logLine(apiConsole, 'ret', esc(short(out)));
+  } catch (err) {
+    logLine(apiConsole, 'err', esc(err.message));
+  }
+  renderValues();
+});
+document.getElementById('api-console-clear').addEventListener('click', () => apiConsole.replaceChildren());
+document.getElementById('api-events-clear').addEventListener('click', () => apiEvents.replaceChildren());
+
+makeApi();

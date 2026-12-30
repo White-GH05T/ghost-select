@@ -18,6 +18,7 @@ A searchable select that works anywhere. It handles local options, any API, or o
 - **Any CSS framework:** every class starts with `gs-`. It holds up against Tailwind, Bootstrap and Bulma resets, and adds its own CSS when no stylesheet is loaded.
 - **Forms:** the real `<select>` stays in your form. `name`, `required`, `old()`, form reset, Livewire `wire:model`, Alpine and jQuery change handlers all keep working.
 - **8 themes and 3 sizes,** English and Arabic with right-to-left support, full keyboard support, and ARIA combobox roles.
+- **Methods and events for everything:** cancel a choice, a removal or closing before it happens, listen with `on()` or plain DOM events (`gs:select`) from jQuery and Alpine, select all, update options in place, and more.
 - **TypeScript types included.**
 
 **Live playground:** [ghost-select.vercel.app](https://ghost-select.vercel.app)
@@ -50,7 +51,7 @@ city.on('change', value => console.log(value));
 </select>
 ```
 
-Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-multiline`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected` and `data-max-height`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
+Every `<select data-ghost-select>` is enhanced when the page loads. You can set options as attributes: `data-placeholder`, `data-theme`, `data-size`, `data-lang`, `data-dir`, `data-search="false"`, `data-clearable`, `data-max`, `data-max-chips`, `data-multiline`, `data-create`, `data-url`, `data-min-query-length`, `data-preload`, `data-hide-selected`, `data-max-height`, `data-min-options-for-search`, `data-max-query-length`, `data-select-on-close`, `data-close-on-select`, `data-width` and `data-dropdown-class`. You can also pass JSON: `data-ghost-select='{"max":3}'`.
 
 ### Laravel
 
@@ -103,6 +104,11 @@ new GhostSelect('#el', {
   createDelimiter: ',',
   searchFields: ['label'],  // also search your data fields: ['label', 'email']
   maxOptions: 300,          // most options rendered at once
+  minOptionsForSearch: 0,   // single: hide the search box for lists shorter than this
+  maxQueryLength: null,     // longest search text
+  match: null,              // your own search: (option, query, { fold }) => boolean
+  sort: null,               // order the matches: (options, query) => options
+  selectOnClose: false,     // single: Tab or a click outside picks the highlighted option
 
   url: null,                // '/api/users?q={query}&page={page}'
   load: null,               // async (query, { page, signal }) => options | { options, more }
@@ -120,6 +126,9 @@ new GhostSelect('#el', {
   dir: null,
   maxHeight: 280,
   dropdownWidth: null,
+  width: null,              // '320px', '100%'
+  className: '',            // extra classes on the field
+  dropdownClass: '',        // extra classes on the dropdown
   render: {},               // see Templates
   injectStyles: true, nonce: null,
   on: { change: value => {} },
@@ -163,19 +172,93 @@ new GhostSelect('#people', {
 });
 ```
 
-## Methods and events
+## Methods
 
 | Method | Description |
 | --- | --- |
-| `getValue()`, `getSelected()` | Value (single) or values (multiple), and the full option objects |
-| `setValue(v)`, `select(v)`, `deselect(v)`, `clear()` | Change the selection (fires `change`; pass `{ silent: true }` to `setValue` to skip it) |
-| `setOptions(list)`, `addOption(o)`, `removeOption(v)`, `clearOptions()` | Change the options at any time |
+| `getValue()` | The value (single) or values (multiple) |
+| `getSelected()`, `getText()` | The chosen options, or their labels |
+| `isSelected(value)` | |
+| `setValue(value, { silent })` | Set the selection; fires `change` unless silent |
+| `select(value)`, `deselect(value)` | Return `false` when the option is disabled, over `max`, or a listener cancelled it |
+| `selectAll({ visible })`, `deselectAll()`, `clear()` | `visible: true` selects only the options the search shows |
+| `getOptions()`, `getOption(value)` | |
+| `setOptions(list)`, `addOption(option)`, `removeOption(value)`, `clearOptions()` | Change the options at any time |
+| `updateOption(value, changes)` | Change a label, group, data or disabled state in place |
+| `disableOption(value)`, `enableOption(value)` | |
 | `createOption(text)` | Create and select an option |
+| `open()`, `close()`, `toggle()`, `focus()` | `isOpen` tells you whether the list is open |
+| `searchFor(text)` | Open the list and search |
+| `reload()` | Remote: forget cached results and load again |
 | `refresh()` | Re-read the native `<select>` after you change it in HTML |
-| `open()`, `close()`, `toggle()`, `focus()` | |
-| `enable()`, `disable()`, `setTheme(t)`, `destroy()` | `destroy()` puts the original `<select>` back |
+| `enable()`, `disable()`, `setTheme(theme)`, `setPlaceholder(text)` | |
+| `destroy()` | Puts the original `<select>` back |
 
-Events (`select.on(name, fn)`): `ready`, `change`, `select`, `deselect`, `clear`, `create`, `open`, `close`, `search`, `load`, `error`, `destroy`. The native select also fires `input` and `change`.
+Most methods return the select, so calls chain: `city.setValue('dxb').open()`.
+
+## Events
+
+```js
+const tags = new GhostSelect('#tags', { multiple: true });
+
+tags.on('select', option => console.log('added', option.label));
+tags.on('select deselect', (option, select) => save(select.getValue()));   // several at once
+tags.once('open', () => console.log('opened for the first time'));
+tags.on('*', (name, payload) => console.log(name, payload));                // every event
+tags.off('select');                                                          // stop listening
+```
+
+### Stop something before it happens
+
+The events ending in **-ing** fire first. Call `event.preventDefault()` or return `false` to stop the action.
+
+```js
+// ask before removing a tag
+tags.on('deselecting', event => {
+  if (!confirm(`Remove ${event.option.label}?`)) event.preventDefault();
+});
+
+// keep the list open while a form loads
+tags.on('closing', event => { if (event.reason === 'outside' && busy) return false; });
+
+// change what gets created from typed text
+tags.on('creating', event => { event.text = event.text.trim().toLowerCase(); });
+```
+
+| Event | Fires | Payload | Can stop it |
+| --- | --- | --- | --- |
+| `opening`, `open` | Before and after the list opens | event, select | `opening` |
+| `closing`, `close` | Before and after it closes | `{ reason }`: `select`, `escape`, `tab`, `outside`, `toggle` or `api` | `closing` |
+| `selecting`, `select` | Before and after an option is chosen | `{ value, option }`, then the option | `selecting` |
+| `deselecting`, `deselect` | Before and after an option is removed | `{ value, option }`, then the option | `deselecting` |
+| `clearing`, `clear` | Before and after everything is removed | `{ options }`, then the removed options | `clearing` |
+| `creating`, `create` | Before and after a typed option is created | `{ text }` (you can change it), then the option | `creating` |
+| `change` | The value changed | the value | |
+| `limit` | Someone tried to choose more than `max` | `{ max, value, option }` | |
+| `highlight` | The highlighted option changed (keyboard or mouse) | the option | |
+| `search` | The search text changed | the text | |
+| `loading`, `load`, `error` | A remote request started, finished or failed | `{ query, page }`, `{ query, page, options, more }`, `{ message, error }` | |
+| `update` | The options changed | all options | |
+| `focus`, `blur` | The field gained or lost focus | select | |
+| `ready`, `destroy` | | select | |
+
+### DOM events
+
+Every event is also fired on the `<select>` as a DOM event named `gs:` plus the event name. It bubbles, and the payload is in `event.detail`. So you can listen without a reference to the select, from jQuery, Alpine or Livewire. The -ing events can be stopped from here too.
+
+```js
+document.addEventListener('gs:change', e => console.log(e.target.name, e.detail));
+document.querySelector('#city').addEventListener('gs:selecting', e => {
+  if (e.detail.value === 'closed') e.preventDefault();
+});
+$('#tags').on('gs:select', e => console.log(e.detail.label));   // jQuery
+```
+
+```html
+<select x-on:gs:select="added = $event.detail.label" data-ghost-select>…</select>   <!-- Alpine -->
+```
+
+The native select also fires the usual `input` and `change` events, so `wire:model` and form libraries keep working.
 
 Static helpers: `GhostSelect.autoInit()`, `GhostSelect.get(el)`, `GhostSelect.css`.
 

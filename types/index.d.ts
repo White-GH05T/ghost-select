@@ -61,6 +61,16 @@ export interface GhostSelectOptions {
   searchFields?: string[];
   /** Most options rendered at once. Default 300. */
   maxOptions?: number;
+  /** Single: hide the search box when there are fewer options than this. */
+  minOptionsForSearch?: number;
+  /** Longest search text. */
+  maxQueryLength?: number | null;
+  /** Your own search test. Default: every word must appear in searchFields, ignoring case and accents. */
+  match?: ((option: SelectOption, query: string, helpers: { fold(text: string): string }) => boolean) | null;
+  /** Orders the matching options. */
+  sort?: ((options: SelectOption[], query: string) => SelectOption[]) | null;
+  /** Single: closing the list with Tab or a click outside picks the highlighted option. */
+  selectOnClose?: boolean;
   /** Remote search URL with {query} and {page}. Accepts arrays, { data }, { results } and Laravel paginators. */
   url?: string | null;
   /** Your own loader for any API. */
@@ -83,27 +93,68 @@ export interface GhostSelectOptions {
   maxHeight?: number;
   /** Dropdown width in px; default matches the control. */
   dropdownWidth?: number | null;
+  /** The field's CSS width, like '320px' or '100%'. */
+  width?: string | number | null;
+  /** Extra classes on the field. */
+  className?: string;
+  /** Extra classes on the dropdown. */
+  dropdownClass?: string;
   render?: RenderOptions;
   /** Add the CSS to the page when no stylesheet is loaded. Default true. */
   injectStyles?: boolean;
   nonce?: string | null;
-  on?: { [K in keyof SelectEvents]?: (payload: SelectEvents[K], select: GhostSelect) => void };
+  on?: { [K in keyof SelectEvents]?: (payload: SelectEvents[K], select: GhostSelect) => unknown };
 }
+
+/** The event object of the cancelable events. Call preventDefault() or return false to stop what is about to happen. */
+export interface BeforeEvent {
+  type: string;
+  select: GhostSelect;
+  defaultPrevented: boolean;
+  preventDefault(): void;
+}
+
+export type CloseReason = 'select' | 'escape' | 'tab' | 'outside' | 'toggle' | 'api';
 
 export interface SelectEvents {
   ready: GhostSelect;
-  change: string | string[];
-  select: SelectOption;
-  deselect: SelectOption;
-  clear: GhostSelect;
-  create: SelectOption;
+  /** Before the list opens. Cancelable. */
+  opening: BeforeEvent;
   open: GhostSelect;
+  /** Before the list closes. Cancelable. */
+  closing: BeforeEvent & { reason: CloseReason };
   close: GhostSelect;
+  /** Before an option is chosen. Cancelable. */
+  selecting: BeforeEvent & { value: string; option: SelectOption };
+  select: SelectOption;
+  /** Before an option is removed. Cancelable. */
+  deselecting: BeforeEvent & { value: string; option: SelectOption };
+  deselect: SelectOption;
+  /** Before everything is removed. Cancelable. */
+  clearing: BeforeEvent & { options: SelectOption[] };
+  /** The options that were removed. */
+  clear: SelectOption[];
+  /** Before a typed option is created. Cancelable; change text to change what is created. */
+  creating: BeforeEvent & { text: string };
+  create: SelectOption;
+  change: string | string[];
+  /** Tried to choose more than max allows. */
+  limit: { max: number; value: string; option: SelectOption };
+  /** The option highlighted with the keyboard or mouse. */
+  highlight: SelectOption | { create: string };
   search: string;
+  /** A remote request is starting. */
+  loading: { query: string; page: number };
   load: { query: string; page: number; options: SelectOption[]; more: boolean };
   error: { message: string; error: unknown };
+  /** The options changed. */
+  update: SelectOption[];
+  focus: GhostSelect;
+  blur: GhostSelect;
   destroy: GhostSelect;
 }
+
+export type SelectEventName = keyof SelectEvents;
 
 export declare class GhostSelect {
   constructor(target: string | HTMLElement, options?: GhostSelectOptions);
@@ -124,30 +175,55 @@ export declare class GhostSelect {
   getValue(): string | string[];
   getSelected(): SelectOption[];
   setValue(value: string | string[] | null, options?: { silent?: boolean }): this;
+  /** True when the option was chosen; false when it is disabled, already chosen, over max, or cancelled. */
   select(value: string): boolean;
   deselect(value: string): boolean;
   clear(): this;
+  deselectAll(): this;
+  /** Multiple: chooses every enabled option, up to max. With visible, only the options the search shows. */
+  selectAll(options?: { visible?: boolean }): this;
+  isSelected(value: string): boolean;
+  /** The chosen label, or labels for a multiple select. */
+  getText(): string | string[];
 
   setOptions(options: OptionInput[], settings?: { keepSelected?: boolean; silent?: boolean }): this;
   addOption(option: OptionInput | OptionInput[], settings?: { silent?: boolean }): this;
   removeOption(value: string): this;
   clearOptions(): this;
   getOption(value: string): SelectOption | null;
+  /** Every option, in display order. */
+  getOptions(): SelectOption[];
+  /** Changes an option in place: label, disabled, group, className or data. */
+  updateOption(value: string, changes: Partial<Omit<SelectOption, 'value'>>): this;
+  disableOption(value: string): this;
+  enableOption(value: string): this;
   createOption(text: string): Promise<SelectOption | null>;
   /** Re-reads the native <select> after you change its options in HTML. */
   refresh(): this;
 
-  open(): void;
-  close(): void;
-  toggle(): void;
+  open(): this;
+  close(reason?: CloseReason): this;
+  toggle(): this;
   focus(): this;
   enable(): this;
   disable(): this;
   setTheme(theme: GhostSelectOptions['theme']): this;
+  setPlaceholder(text: string): this;
   setQuery(query: string): void;
+  /** Opens the list and searches for the text. */
+  searchFor(text: string): this;
+  /** Remote: forgets cached results and loads the current search again. */
+  reload(): this;
 
-  on<K extends keyof SelectEvents>(event: K, handler: (payload: SelectEvents[K], select: GhostSelect) => void): this;
-  off<K extends keyof SelectEvents>(event: K, handler: (payload: SelectEvents[K], select: GhostSelect) => void): this;
+  /** Return false (or call event.preventDefault() on a cancelable event) to stop it. */
+  on<K extends SelectEventName>(event: K, handler: (payload: SelectEvents[K], select: GhostSelect) => unknown): this;
+  /** Several events at once, separated by spaces, like 'select deselect'. */
+  on(events: string, handler: (payload: any, select: GhostSelect) => unknown): this;
+  /** Every event, with its name first. */
+  on(event: '*', handler: (name: SelectEventName, payload: any, select: GhostSelect) => void): this;
+  once<K extends SelectEventName>(event: K, handler: (payload: SelectEvents[K], select: GhostSelect) => unknown): this;
+  /** Without a handler, removes every listener for the event. */
+  off(event: string, handler?: (...args: any[]) => unknown): this;
   destroy(): void;
 
   static VERSION: string;
